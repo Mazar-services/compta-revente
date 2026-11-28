@@ -4635,7 +4635,7 @@ function renderAtelier() {
       `${slow ? `<button class="chip loan-chip" data-act="tour-msg" data-k="slow" data-id="${esc(r.id)}">📩 Excuse</button><button class="chip loan-chip" data-act="tour-msg" data-k="slowd" data-id="${esc(r.id)}">📩 Excuse + « demain »</button>` : ''}${loanChip(r, 'loan-chip')}${j2Chip(r, 'loan-chip')}${smsBtn(r, 'chip loan-chip', '💬 SMS')}`,
       `<button class="btn sm primary grow" data-act="rep-ready" data-id="${esc(r.id)}">✅ Réparation terminée</button><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>`); };
   const retRow = (r) => { const pd = isDate(r.planDate) && r.planDate > today() ? r.planDate : today();
-    return line(r, dShort(r.date), `${r.result === 'ko' ? 'pas réparable' : 'réparé'} · retour prévu ${momentTxt(pd, r.planSlot || 'soir')}${sent[r.id] ? ' · prévenu ✓' : ''}${r.loan ? ' · 🎮 a ta manette de prêt' : ''}`, '',
+    return line(r, dShort(r.date), `${r.result === 'ko' ? 'pas réparable' : 'réparé'} · retour prévu ${momentTxt(pd, effSlot(r, pd) || r.planSlot || 'soir')}${sent[r.id] ? ' · prévenu ✓' : ''}${r.loan ? ' · 🎮 a ta manette de prêt' : ''}`, '',
       `<button class="btn sm grow" data-act="rep-atlpay" data-id="${esc(r.id)}">${atlBtnTxt(r)}</button><button class="btn sm" data-act="tour-at" data-id="${esc(r.id)}">🚗 Tournée</button>`); };
   const payRow = (r) => line(r, dShort(r.returnDate || r.date), `rendu le ${dShort(r.returnDate || r.date)} · ${eur(repTotal(r))} à payer${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}`, '',
     `<button class="btn sm primary grow" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button><button class="btn sm" data-act="part-open" data-id="${esc(r.id)}">Pas tout payé</button>`);
@@ -5714,7 +5714,7 @@ const ACT = {
   'j2-save': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const n = Math.min(repQty(r), parseInt(radioVal('j2-n'), 10) || 0); closeSheet(); if (n !== j2Of(r)) await setJ2(r, n); },
   'xp-save': (a) => xpSave(a),
   'sp-add': () => openSp(),
-  'tour-at': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const pd = isDate(r.planDate) && r.planDate > today() ? r.planDate : today(); S.tourDay = pd === today() ? 'ce-soir' : 'demain'; S.tourSlot = r.planSlot || (twoRounds(pd) ? 'soir' : null); S.tourSlotUser = false; setView('tournee'); },
+  'tour-at': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const pd = isDate(r.planDate) && r.planDate > today() ? r.planDate : today(); S.tourDay = pd === today() ? 'ce-soir' : 'demain'; S.tourSlot = effSlot(r, pd) || r.planSlot || (twoRounds(pd) ? 'soir' : null); S.tourSlotUser = false; setView('tournee'); },
   'sp-pick': (a) => { const c = spPresets()[+a.dataset.i], t = $('#sp-total'); if (!c || !t) return; $('#sp-type').value = c[0]; delete t.dataset.touched; spPrice(); $$('#sheet-root [data-act="sp-pick"]').forEach((b) => b.setAttribute('aria-pressed', String(b === a))); },
   'sp-save': (a) => spSave(a),
   'xp-alarm': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r || xpAlarmMin(r) == null) return; xpAlarmGo(r); setTimeout(() => { if (SHEET && SHEET.kind === 'xpal') closeSheet(); render(); }, 800); },
