@@ -97,12 +97,13 @@ main{padding-block:16px calc(104px + env(safe-area-inset-bottom,0px))}
 
 /* tab bar */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabbar-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:11px;font-weight:700;color:var(--muted);background:none;border:0;min-width:0}
+.tabbar-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px))}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;font-size:10.5px;font-weight:700;color:var(--muted);background:none;border:0;min-width:0;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tab>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tab .ic{width:23px;height:23px}
 .tab[aria-current="page"]{color:var(--accent)}
 .tab-add{color:var(--ink)}
-.plus{width:50px;height:50px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin-top:-20px;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 40%,transparent)}
+.plus{width:48px;height:48px;border-radius:16px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;margin-top:-20px;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 40%,transparent)}
 .plus .ic{width:26px;height:26px;stroke-width:2.2}
 
 /* cards, tiles */
@@ -260,6 +261,12 @@ textarea.ad-t{min-height:0;font-weight:700} textarea.ad-d{min-height:300px;font-
 .rp-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .pill.rp-wip{background:var(--warn-soft);color:var(--warn)} .pill.rp-ret{background:var(--accent-soft);color:var(--accent)} .pill.rp-pay{background:var(--bad-soft);color:var(--bad)} .pill.rp-due{background:var(--bad-soft);color:var(--bad)} .pill.rp-ok{background:var(--good-soft);color:var(--good)}
 .tour-quick{display:flex;gap:8px;flex-wrap:wrap}
+.at-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px} .at-quick .btn{padding-inline:6px}
+.at-sum{margin:12px 2px;font-size:13.5px;color:var(--ink-2)} .at-sum b{color:var(--ink)}
+.at-r{padding:10px 0;border-top:1px solid var(--line)}
+.at-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px} .at-d{font-size:12px;color:var(--muted);white-space:nowrap}
+.at-r>small{display:block;margin-top:3px} .at-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px} .at-chips .chip{max-width:100%}
+.at-r .btns{margin-top:8px}
 .tour-sum .tour-line{display:grid;gap:3px;font-size:14px;margin-bottom:10px} .tour-sum .tour-line span{color:var(--ink-2);font-size:13px}
 .tour-next{display:grid;gap:8px;margin:0 0 10px;padding:10px 12px;border-radius:14px;background:var(--accent-soft)} .tour-next .nx{font-size:14.5px;line-height:1.4} .tour-next .nx small{display:block;color:var(--ink-2);font-size:12.5px} .tour-next .btn{width:100%}
 .tour-sum .sw{margin-top:10px}
@@ -781,12 +788,14 @@ button.bk-a{width:100%;background:none;border:0;border-top:1px solid var(--line)
 
   <section id="v-stats" class="view" aria-label="Statistiques" hidden></section>
   <section id="v-tournee" class="view" aria-label="Tournée" hidden></section>
+  <section id="v-atelier" class="view" aria-label="Atelier" hidden></section>
   <section id="v-banque" class="view" aria-label="Banque" hidden></section>
 </main>
 
 <nav class="tabbar" aria-label="Navigation principale"><div class="tabbar-in">
   <button class="tab" data-act="view" data-view="accueil"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1H15v-6.2H9V21H4.5a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></button>
   <button class="tab" data-act="view" data-view="articles"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3.5l8.5 4-8.5 4z"/><path d="M3.5 7.5v9l8.5 4 8.5-4v-9"/><path d="M12 11.5v9"/></svg><span>Articles</span></button>
+  <button class="tab" data-act="view" data-view="atelier"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.3 5.2l-5.6 5.6a1.9 1.9 0 0 0 2.7 2.7l5.6-5.6a4 4 0 0 0 5.2-5.3l-2.5 2.5-2.4-.4-.4-2.4z"/></svg><span>Atelier</span></button>
   <button class="tab tab-add" data-act="add" aria-label="Ajouter un achat"><span class="plus"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span>Achat</span></button>
   <button class="tab" data-act="view" data-view="tournee"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/></svg><span>Tournée</span></button>
   <button class="tab" data-act="view" data-view="banque"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7M3.5 20h17"/></svg><span>Banque</span></button>
@@ -807,7 +816,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '349135b237b6';
+const APP_VERSION = 'dfe315c9a074';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -1253,8 +1262,8 @@ function renderAccueil() {
       <button class="iconbtn" data-act="month" data-d="1" aria-label="Mois suivant" ${m >= cur ? 'disabled' : ''}>${ic('right')}</button>
     </div>
     ${S.items.length ? '' : onboarding()}
-    ${(() => { const L = slowList(); if (!L.length) return ''; return `<button class="strip slow" data-act="tour-open" data-v="${autoSlot(today())}"><span>⚠️ <b>${L.length > 1 ? `${L.length} objets` : '1 objet'}</b> à l’atelier depuis trop longtemps</span><span>le plus ancien : <b>${plural(ago(L[0].gotDate), 'jour')}</b> (${esc(L[0].client || 'client')})</span>${ic('right')}</button>`; })()}
-    ${(() => { const L = restList(); if (!L.length) return ''; const late = L.filter(restLate), tot = sum(L, restOwed), go = `data-act="tour-open" data-v="${autoSlot(today())}"`;
+    ${(() => { const L = slowList(); if (!L.length) return ''; return `<button class="strip slow" data-act="view" data-view="atelier"><span>⚠️ <b>${L.length > 1 ? `${L.length} objets` : '1 objet'}</b> à l’atelier depuis trop longtemps</span><span>le plus ancien : <b>${plural(ago(L[0].gotDate), 'jour')}</b> (${esc(L[0].client || 'client')})</span>${ic('right')}</button>`; })()}
+    ${(() => { const L = restList(); if (!L.length) return ''; const late = L.filter(restLate), tot = sum(L, restOwed), go = 'data-act="view" data-view="atelier"';
       if (late.length) return `<button class="strip slow" ${go}><span>🚨 <b>${late.length > 1 ? `${late.length} clients` : esc(late[0].client || 'Un client')}</b> ${late.length > 1 ? 'te doivent' : 'te doit'} <b>${eur(sum(late, restOwed))}</b> : date dépassée</span><span>relance${late.length > 1 ? '-les' : '-le'} vite${L.length > late.length ? ` · ${eur(tot)} dus en tout` : ''}</span>${ic('right')}</button>`;
       return `<button class="strip due" ${go}><span>💶 On te doit <b>${eur(tot)}</b>${L.length > 1 ? ` (${L.length} clients)` : ` · ${esc(L[0].client || 'client')}`}</span><span>${L.length > 1 ? `prochain : <b>${esc(L[0].client || 'client')}</b>, ` : ''}${restWhen(L[0])}</span>${ic('right')}</button>`; })()}
     ${bankStrip()}
@@ -2708,8 +2717,8 @@ function reparoHtml() {
   const cur = thisMonth(), Rm = R.filter((r) => repPaidOn(r).slice(0, 7) === cur);
   const nb = sum(R, repQty), ca = sum(R, repTotal), parts = sum(R, (r) => num(r.partsCost)), net = ca - parts;
   const unpaid = sum(all.filter((r) => !repPaid(r)), repTotal) + sum(all, restOwed), ko = R.filter((r) => r.result === 'ko' && !r._rest).length;
-  const head = `<div class="ttl-row"><div><div class="eyebrow">Prestations de réparation</div><h1 class="h1">Réparo</h1></div><div class="btns" style="margin:0"><button class="btn sm" data-act="sp-add">✅ Fait sur place</button><button class="btn sm primary" data-act="rep-add">${ic('plus')} Prestation</button></div></div>`;
-  if (!all.length) return head + `<section class="card"><p style="margin:0">Aucune prestation pour l’instant. Ajoute chaque réparation avec « Prestation » dès que tu récupères l’objet, puis coche réparé, rendu et payé au fil de l’eau.</p></section>`;
+  const head = `<div class="ttl-row"><div><div class="eyebrow">Prestations de réparation</div><h1 class="h1">Réparo</h1></div></div>`;
+  if (!all.length) return head + `<section class="card"><p style="margin:0">Aucune prestation pour l’instant. Ajoute tes réparations dans l’onglet Atelier.</p></section>`;
   // Période des stats : ce mois-ci, le mois dernier ou depuis le début (date de paiement)
   const per = ['m', 'pm', 'all'].includes(S.repPeriod) ? S.repPeriod : 'all', ym = per === 'pm' ? addMonths(cur, -1) : cur;
   const RP = R.filter((r) => per === 'all' || repPaidOn(r).slice(0, 7) === ym), st = repStats(RP);
@@ -2752,7 +2761,7 @@ function reparoHtml() {
   const row = (r) => { const st = repStage(r); return `<div class="cl rp">
       <span class="d">${dShort(r.date || r.gotDate)}</span>
       <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${steps(r) ? steps(r) + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.client ? ' · ' + esc(r.client) : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
-        <span class="rp-act">${st.next ? `<button class="btn sm primary" data-act="${st.next[0]}" data-id="${esc(r.id)}">${st.next[1]}</button>` : ''}${st.k === 'ret' ? `<button class="btn sm" data-act="rep-atlpay" data-id="${esc(r.id)}">${atlBtnTxt(r)}</button>` : ''}${st.k === 'pay' ? `<button class="btn sm" data-act="part-open" data-id="${esc(r.id)}">💶 Pas tout payé</button>` : ''}<button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${smsBtn(r, 'btn sm', '💬 SMS')}${r.client ? `<button class="btn sm" data-act="rep-more" data-id="${esc(r.id)}">➕ Autre réparation</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
+        <span class="rp-act"><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${smsBtn(r, 'btn sm', '💬 SMS')}${r.client ? `<button class="btn sm" data-act="rep-more" data-id="${esc(r.id)}">➕ Autre réparation</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
       <span class="a"><b class="${repPaid(r) && !restOwed(r) ? 'in' : ''}">${eurS(repNet(r))}</b>${!repPaid(r) ? '<small>à encaisser</small>' : restOwed(r) ? `<small>dont ${eur(restOwed(r))} pas encore payé</small>` : num(r.partsCost) ? `<small>facturé ${eur(repTotal(r))}</small>` : ''}</span>
     </div>`; };
   return head + `
@@ -2765,7 +2774,7 @@ function reparoHtml() {
     </div>
     <section class="card"><div class="card-h"><h2 class="sec">Par type de réparation</h2><span class="muted" style="font-size:12.5px">classé par gain</span></div>${catHtml}
       <details class="tview"><summary>Détail par intitulé, depuis le début</summary>${table(types, 'Intitulé', (k) => k)}</details></section>` : ''}
-    ${open.length ? `<section class="card"><div class="card-h"><h2 class="sec">En cours</h2><span class="muted" style="font-size:12.5px">${plural(open.length, 'prestation')} à suivre</span></div><div>${open.map(row).join('')}</div></section>` : ''}
+    ${open.length ? `<button class="strip" data-act="view" data-view="atelier"><span>🔧 <b>${plural(open.length, 'prestation')}</b> en cours</span><span>à gérer dans l’onglet Atelier</span>${ic('right')}</button>` : ''}
     ${R.length ? `<section class="card"><div class="card-h"><h2 class="sec">Par mois</h2><span class="muted" style="font-size:12.5px">date de paiement</span></div>${table(months, 'Mois', (k) => monthLabel(k))}</section>` : ''}
     <section class="card"><div class="card-h"><h2 class="sec">Toutes les prestations</h2><span class="muted" style="font-size:12.5px">${plural(all.length, 'prestation')}</span></div><div>${all.map(row).join('')}</div></section>
     ${wallet() ? '' : `<section class="card"><label class="sw"><span class="sw-t"><b>Compter Réparo dans la caisse</b><small>L’argent reçu pour les réparations s’ajoute à l’argent disponible pour acheter, à la date du paiement</small></span><input type="checkbox" id="rep-cash" role="switch" ${repInCash() ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label></section>`}`;
@@ -4496,7 +4505,7 @@ function loanCard() {
   const L = loanOut(); if (!L.length) return '';
   return `<section class="card"><div class="card-h"><h2 class="sec">🎮 Manette${L.length > 1 ? 's' : ''} de prêt</h2><span class="muted" style="font-size:12.5px">${L.length > 1 ? `${L.length} prêtées` : 'prêtée'}</span></div>
     ${L.map((r) => `<div class="cl rp"><span class="d">${isDate(r.loanDate) ? dShort(r.loanDate) : ''}</span><span class="t">Chez <b>${esc(r.client || 'un client')}</b>${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}<small>${esc([r.city, repStage(r).t].filter(Boolean).join(' · '))}</small></span><span class="a"><button class="btn sm" data-act="rep-loan" data-id="${esc(r.id)}">Rendue</button>${smsBtn(r, 'chip loan-chip', '💬 SMS')}</span></div>`).join('')}
-    <p class="hint" style="margin:6px 0 0">Quand tu touches « Rendu » pour ce client, l’appli te rappelle de la reprendre et l’enlève d’ici.</p></section>`;
+</section>`;
 }
 // Rendu : la manette de prêt revient (rappel dans le message)
 const loanBack = (r) => (r && r.loan ? { loan: false } : {});
@@ -4561,14 +4570,6 @@ function openJ2(r) {
 // Récupéré depuis « slowDays » jours ou plus et pas encore réparé : grosse alerte rouge + messages d'excuse
 const slowDays = () => Math.max(1, parseInt(tourCfg().slowDays, 10) || TOUR_DEF.slowDays);
 const slowList = () => S.repairs.filter((r) => r.picked !== false && !repDone(r) && !r.xp && isDate(r.gotDate) && ago(r.gotDate) >= slowDays()).sort((a, b) => a.gotDate.localeCompare(b.gotDate));
-function slowCard() {
-  const L = slowList(); if (!L.length) return '';
-  const sent = LS.get('slowSent', {}) || {};
-  return `<section class="card slow-card"><div class="card-h"><h2 class="sec">⚠️ ${L.length > 1 ? `${L.length} objets attendent` : '1 objet attend'} à l’atelier depuis trop longtemps</h2></div>
-    ${L.map((r) => `<div class="slow-r"><div><b>${esc(r.client || 'Client')}</b> · ${esc(r.type)} ×${repQty(r)}<br><span class="slow-d">Depuis ${plural(ago(r.gotDate), 'jour')}</span> <small class="muted">· récupéré le ${dShort(r.gotDate)}${sent[r.id] ? ` · excuse envoyée le ${dShort(sent[r.id])}` : ''}</small></div>
-      <div class="btns"><button class="btn sm" data-act="tour-msg" data-k="slow" data-id="${esc(r.id)}">📩 Excuse</button><button class="btn sm" data-act="tour-msg" data-k="slowd" data-id="${esc(r.id)}">📩 Excuse + « demain »</button><button class="btn sm primary" data-act="rep-ready" data-id="${esc(r.id)}">Réparé</button>${smsBtn(r)}</div></div>`).join('')}
-    <p class="hint" style="margin:6px 0 0">Les boutons 📩 copient un message d’excuse${tourCfg().send === 'copy' ? '' : ' et ouvrent tes SMS'}. Alerte à partir de ${plural(slowDays(), 'jour')} à l’atelier : modifiable dans Réglages.</p></section>`;
-}
 
 /* ---------- Reste à payer : rendu, mais le client n'a pas tout payé ---------- */
 // Une alerte tant qu'il doit quelque chose ; la date promise passée, elle devient rouge et grosse, avec le message de relance prêt
@@ -4594,7 +4595,7 @@ function restCard() {
         <div class="btns"><button class="btn sm primary grow" data-act="rest-got" data-id="${esc(r.id)}">✅ Il a payé le reste</button><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button></div>
       </div>`;
     }).join('')}
-    <p class="hint" style="margin:6px 0 0">Le message est déjà écrit : ${copy ? 'il est copié, colle-le dans sa conversation' : 'le SMS s’ouvre avec le texte dedans, tu n’as plus qu’à appuyer sur Envoyer'}. Quand il a payé, touche « Il a payé le reste » : l’argent entre dans la caisse ce jour-là. La date passée, la case devient rouge.</p></section>`;
+</section>`;
 }
 // Fiche rapide : « il me doit encore … pour le … » (au retour, ou plus tard)
 const dueF = (id, label, v, min) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" class="inp" type="date" data-future ${min ? `min="${min}"` : ''} value="${esc(v || '')}">${errSlot(id)}</div>`;
@@ -4614,6 +4615,44 @@ function partPrev() {
   const el = $('#p-prev'), r = SHEET && S.repairs.find((x) => x.id === SHEET.id); if (!el || !r) return;
   const T = repTotal(r), x = parseNum(val('p-rest')), by = val('p-by');
   el.innerHTML = x > 0 && x <= T + 0.004 ? `Il te donne <b>${eur(T - x)}</b> maintenant · il te doit encore <b>${eur(x)}</b>${isDate(by) && by >= today() ? ` · ${restWhen({ restBy: by })}` : ''}` : `Prix total : <b>${eur(T)}</b>`;
+}
+
+/* ---------- Onglet Atelier : ce qui est à ton atelier, et ce qu'il reste à faire pour chaque réparation ---------- */
+// Une seule maison pour chaque chose : à réparer, express, à rendre, pas encore payé, reste dû, manettes de prêt
+const atWip = () => S.repairs.filter((r) => r.picked !== false && !repDone(r) && !r.xp).sort((a, b) => (a.gotDate || a.date || '').localeCompare(b.gotDate || b.date || ''));
+const atRet = () => S.repairs.filter((r) => r.picked !== false && !r.xp && !r.atl && repDone(r) && r.returned === false).sort((a, b) => (a.planDate || '').localeCompare(b.planDate || ''));
+const atPay = () => S.repairs.filter((r) => repStage(r).k === 'pay').sort((a, b) => (a.returnDate || '').localeCompare(b.returnDate || ''));
+function renderAtelier() {
+  const el = $('#v-atelier');
+  if (S.status !== 'ok') { el.innerHTML = stateBlock(); return; }
+  const W = atWip(), R = atRet(), P = atPay(), A = atlOpen(), X = xpOpen(), sent = LS.get('readySent', {}) || {};
+  const who = (r) => `<b>${esc(r.client || 'Client')}</b> · ${esc(r.type)} ×${repQty(r)}`;
+  const slowSent = LS.get('slowSent', {}) || {}, nSlow = W.filter((r) => isDate(r.gotDate) && ago(r.gotDate) >= slowDays()).length;
+  // Une ligne par objet : qui et quoi, depuis quand, puis les boutons sur toute la largeur (lisible sur le téléphone)
+  const line = (r, d, info, chips, btns) => `<div class="at-r"><div class="at-h"><span>${who(r)}</span><span class="at-d">${d}</span></div><small class="muted">${info}</small>${chips ? `<div class="at-chips">${chips}</div>` : ''}<div class="btns">${btns}</div></div>`;
+  const wipRow = (r) => { const n = isDate(r.gotDate) ? ago(r.gotDate) : 0, slow = n >= slowDays();
+    return line(r, dShort(r.gotDate || r.date), `${n === 0 ? 'récupéré aujourd’hui' : `${slow ? '<b class="slow-d">⚠️ ' : ''}depuis ${plural(n, 'jour')}${slow ? '</b>' : ''}`}${r.city ? ' · ' + esc(r.city) : ''}${slow && slowSent[r.id] ? ` · excuse envoyée le ${dShort(slowSent[r.id])}` : ''}`,
+      `${slow ? `<button class="chip loan-chip" data-act="tour-msg" data-k="slow" data-id="${esc(r.id)}">📩 Excuse</button><button class="chip loan-chip" data-act="tour-msg" data-k="slowd" data-id="${esc(r.id)}">📩 Excuse + « demain »</button>` : ''}${loanChip(r, 'loan-chip')}${j2Chip(r, 'loan-chip')}${smsBtn(r, 'chip loan-chip', '💬 SMS')}`,
+      `<button class="btn sm primary grow" data-act="rep-ready" data-id="${esc(r.id)}">✅ Réparation terminée</button><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>`); };
+  const retRow = (r) => { const pd = isDate(r.planDate) && r.planDate > today() ? r.planDate : today();
+    return line(r, dShort(r.date), `${r.result === 'ko' ? 'pas réparable' : 'réparé'} · retour prévu ${momentTxt(pd, r.planSlot || 'soir')}${sent[r.id] ? ' · prévenu ✓' : ''}${r.loan ? ' · 🎮 a ta manette de prêt' : ''}`, '',
+      `<button class="btn sm grow" data-act="rep-atlpay" data-id="${esc(r.id)}">${atlBtnTxt(r)}</button><button class="btn sm" data-act="tour-at" data-id="${esc(r.id)}">🚗 Tournée</button>`); };
+  const payRow = (r) => line(r, dShort(r.returnDate || r.date), `rendu le ${dShort(r.returnDate || r.date)} · ${eur(repTotal(r))} à payer${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}`, '',
+    `<button class="btn sm primary grow" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button><button class="btn sm" data-act="part-open" data-id="${esc(r.id)}">Pas tout payé</button>`);
+  el.innerHTML = `
+    <div class="ttl-row"><div><div class="eyebrow">Réparo · ce qui est à ton atelier</div><h1 class="h1">Atelier</h1></div></div>
+    <div class="at-quick"><button class="btn sm primary" data-act="sp-add">✅ Fait sur place</button><button class="btn sm" data-act="xp-add">⚡ Express</button><button class="btn sm" data-act="rep-add">${ic('plus')} Prestation</button></div>
+    <p class="at-sum"><b>${sum(W, repQty)}</b> à réparer · <b>${sum(R, repQty) + sum(A, repQty)}</b> à rendre${X.length ? ` · <b>${X.length}</b> express` : ''}${repWait() ? ` · <b>${eur(repWait())}</b> à encaisser` : ''}</p>
+    <section class="card"><div class="card-h"><h2 class="sec">🔧 À réparer</h2><span class="muted" style="font-size:12.5px">${plural(sum(W, repQty), 'objet')}</span></div>
+      ${nSlow ? `<p class="slow-d" style="margin:0 0 6px">⚠️ ${nSlow > 1 ? `${nSlow} objets attendent` : '1 objet attend'} depuis trop longtemps.</p>` : ''}
+      ${W.length ? W.map(wipRow).join('') + (W.length > 1 ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rep-ready-all">Tout est réparé</button></div>` : '') : '<p class="muted" style="margin:0">Rien à réparer pour l’instant.</p>'}
+    </section>
+    ${xpCard()}
+    ${atlCard()}
+    ${R.length ? `<section class="card"><div class="card-h"><h2 class="sec">📦 Réparés, à rendre</h2><span class="muted" style="font-size:12.5px">${plural(sum(R, repQty), 'objet')}</span></div>${R.map(retRow).join('')}</section>` : ''}
+    ${P.length ? `<section class="card"><div class="card-h"><h2 class="sec">💸 Rendus, pas encore payés</h2><span class="muted" style="font-size:12.5px">${eur(sum(P, repTotal))}</span></div>${P.map(payRow).join('')}</section>` : ''}
+    ${restCard()}
+    ${loanCard()}`;
 }
 
 /* ---------- Fait sur place : une petite prestation faite tout de suite devant le client (ex. un capuchon de joystick) ---------- */
@@ -4699,7 +4738,7 @@ function atlCard() {
       <div class="btns" style="margin-top:6px">${owe > 0 ? `<button class="chip" data-act="rep-ret" data-id="${esc(r.id)}">Rendu, pas encore payé</button>` : ''}<button class="chip" data-act="atl-off" data-id="${esc(r.id)}">🚗 Finalement je lui ramène</button></div></div>`; };
   return `<section class="card"><div class="card-h"><h2 class="sec">🏠 À récupérer à l’atelier</h2><span class="muted" style="font-size:12.5px">${plural(L.length, 'client')}</span></div>
     ${L.map(row).join('')}
-    <p class="hint" style="margin:6px 0 0">Il passe le chercher à ton atelier : pas d’arrêt dans la tournée, pas d’essence pour le lui rendre. Quand il est venu, touche « Rendu + payé ».</p></section>`;
+</section>`;
 }
 function xpCard() {
   const L = xpOpen(); if (!L.length) return '';
@@ -4716,7 +4755,7 @@ function xpCard() {
   };
   return `<section class="card"><div class="card-h"><h2 class="sec">⚡ Express à l’atelier</h2><span class="muted" style="font-size:12.5px">${plural(L.length, 'client')}</span></div>
     ${L.map(row).join('')}
-    <p class="hint" style="margin:6px 0 0">Il vient à ton atelier, à Crolles : pas de tournée, pas d’essence. Quand c’est fini, touche « Réparé, rendu et payé » : c’est encaissé aujourd’hui.</p></section>`;
+</section>`;
 }
 function openXp(id) {
   const r = id ? S.repairs.find((x) => x.id === id) : null, T = repTypes(), sv = services();
@@ -4765,7 +4804,7 @@ async function xpSave(a) {
   a.disabled = false;
   if (!ok) return;
   closeSheet(); S.tourDay = 'ce-soir';
-  if (S.view !== 'tournee') setView('tournee'); else renderTournee();
+  if (S.view !== 'atelier') setView('atelier'); else render();
   const x = old ? S.repairs.find((y) => y.id === id) : S.repairs.find((y) => y.createdAt === at);
   if (now) { toast(`Express encaissé : +${eur(repNet(r))}${repInCash() ? cxT() : ''}`); return; }
   const st = x ? xpAlarmState(x) : '';
@@ -4901,7 +4940,6 @@ function renderTournee() {
   if (S.status !== 'ok') { el.innerHTML = stateBlock(); return; }
   const D = tourDay(), slot = tourSlot(D), K = roundKey(D, slot), c = dayCfg(D, slot), stops = tourStops(D, slot), lv = stops.live, isT = D === today();
   const nStops = stops.length ? stops[stops.length - 1].n : 0;
-  const atelier = S.repairs.filter((r) => r.picked !== false && !repDone(r) && !r.xp);
   const pickN = sum(stops.filter((s) => s.kind === 'pick'), (s) => repQty(s.r)), retN = sum(stops.filter((s) => s.kind === 'ret'), (s) => repQty(s.r));
   const cash = sum(stops.filter((s) => s.kind === 'ret'), (s) => (repPaid(s.r) ? restOwed(s.r) : repTotal(s.r)));
   const card = (s) => {
@@ -4940,10 +4978,8 @@ function renderTournee() {
   };
   el.innerHTML = `
     <div class="ttl-row"><div><div class="eyebrow">Réparo · récupérations et retours</div><h1 class="h1">Tournée</h1></div><button class="btn sm" data-act="tour-cfg">Réglages</button></div>
-    ${slowCard()}
-    ${restCard()}
     <div class="tour-quick">
-      <button class="btn primary grow" data-act="dem-add">${ic('plus')} Nouvelle demande</button><button class="btn" data-act="xp-add">⚡ Client express</button><button class="btn" data-act="sp-add">✅ Fait sur place</button>
+      <button class="btn primary grow" data-act="dem-add">${ic('plus')} Nouvelle demande</button>
     </div>
     <div class="tour-reply"><span class="muted" style="font-size:12.5px">Répondre à un nouveau client :</span> ${REPLY_KINDS.map(([k, l]) => `<button class="chip" data-act="tour-reply" data-k="${k}">${l}</button>`).join(' ')}</div>
     <div class="stabs" role="tablist">${[['ce-soir', "Aujourd'hui"], ['demain', 'Demain']].map(([v, l]) => `<button role="tab" data-act="tour-day" data-v="${v}" aria-selected="${(S.tourDay || 'ce-soir') === v}">${l}</button>`).join('')}</div>
@@ -4968,14 +5004,7 @@ function renderTournee() {
     ${stops.map(card).join('')}
     ${isT ? dayCard() : ''}
     ${fuCard()}
-    ${atlCard()}
-    ${xpCard()}
     ${fuelCard()}
-    ${loanCard()}
-    <section class="card"><div class="card-h"><h2 class="sec">Atelier</h2><span class="muted" style="font-size:12.5px">${sum(atelier, repQty)} à réparer</span></div>
-      ${atelier.length ? atelier.map((r) => `<div class="cl rp"><span class="d">${dShort(r.gotDate || r.date)}</span><span class="t">${esc(r.client || 'Client')} · ${esc(r.type)} ×${repQty(r)}<small>${esc(r.city || '')}${isDate(r.gotDate) && ago(r.gotDate) >= slowDays() ? `${r.city ? ' · ' : ''}<b class="slow-d">⚠️ depuis ${plural(ago(r.gotDate), 'jour')}</b>` : ''}</small>${loanChip(r, 'loan-chip')} ${j2Chip(r, 'loan-chip')} ${smsBtn(r, 'chip loan-chip', '💬 Discussion SMS')}</span><span class="a"><button class="btn sm primary" data-act="rep-ready" data-id="${esc(r.id)}">Réparé</button></span></div>`).join('')
-        + (atelier.length > 1 ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="rep-ready-all">Tout est réparé</button></div>` : '') : '<p class="muted" style="margin:0">Rien à réparer pour l’instant.</p>'}
-    </section>
     <section class="card"><div class="card-h"><h2 class="sec">Messages utiles</h2></div>
       <div class="btns"><button class="btn sm" data-act="tour-msg" data-k="thanks">Remerciement</button></div>
       <p class="hint" style="margin:6px 0 0">${tourCfg().send === 'copy' ? 'Chaque bouton de message copie le texte : colle-le dans la conversation (SMS, TikTok, Insta…).' : 'Chaque bouton de message copie le texte et ouvre tes SMS avec le numéro du client. Pour TikTok, colle simplement le message dans la conversation.'} Les textes se modifient dans Réglages.</p>
@@ -5237,8 +5266,8 @@ const TOUR_ACT = {
     // Un seul message pour tout ce que ce client donne ou récupère à cet arrêt ; on retient l'heure annoncée (pour voir un retard)
     const D = tourDay(), K = roundKey(D, tourSlot(D)), st = tourStops(D), s = st.find((x) => x.r.id === r.id), items = s ? cliItems(st, s, k).filter((x) => k !== 'ready' || x.r.result !== 'ko') : [];
     sendMsg(tourMsg(k, r, s, items.map((x) => x.r)), r.phone);
-    if (/^slow/.test(k)) { const m = LS.get('slowSent', {}) || {}; m[r.id] = today(); LS.set('slowSent', m); setTimeout(renderTournee, 400); return; }
-    if (k === 'ready') { markReady(items.length ? items.map((x) => x.r.id) : [r.id]); setTimeout(renderTournee, 400); return; }
+    if (/^slow/.test(k)) { const m = LS.get('slowSent', {}) || {}; m[r.id] = today(); LS.set('slowSent', m); setTimeout(render, 400); return; }
+    if (k === 'ready') { markReady(items.length ? items.map((x) => x.r.id) : [r.id]); setTimeout(render, 400); return; }
     if (s && (k === 'late' || k === s.kind)) {
       const m = LS.get('tourSent', {}) || {};
       items.forEach((x) => { if (k !== 'late' && x.kind !== s.kind) return; m[`${K}:${x.r.id}:${x.kind}`] = k === 'late' || (x.at != null && x.late > 0) ? { p: x.from + 10, a: `vers ${hm(x.from)}` } : x.at != null ? { p: x.at + 5, a: `à ${hm(x.at)}` } : { p: x.to + 5, a: `entre ${hm(x.from)} et ${hm(x.to)}` }; });
@@ -5468,7 +5497,7 @@ function syncLabel() {
 }
 
 /* ---------- Navigation et rendu ---------- */
-const VIEWS = ['accueil', 'articles', 'simulateur', 'stats', 'tournee', 'banque'];
+const VIEWS = ['accueil', 'articles', 'simulateur', 'stats', 'tournee', 'atelier', 'banque'];
 /* ---------- Clients déjà venus : reprendre leur fiche pour une nouvelle réparation ---------- */
 // Un par personne (même téléphone, sinon même prénom et même commune), le plus récent d'abord ; les infos manquantes sont prises dans ses anciennes fiches
 function knownClients() {
@@ -5608,6 +5637,7 @@ function render() {
   else if (S.view === 'articles') renderArticles();
   else if (S.view === 'simulateur') renderSimu();
   else if (S.view === 'tournee') renderTournee();
+  else if (S.view === 'atelier') renderAtelier();
   else if (S.view === 'banque') renderBanque();
   else renderStats();
 }
@@ -5684,9 +5714,10 @@ const ACT = {
   'j2-save': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const n = Math.min(repQty(r), parseInt(radioVal('j2-n'), 10) || 0); closeSheet(); if (n !== j2Of(r)) await setJ2(r, n); },
   'xp-save': (a) => xpSave(a),
   'sp-add': () => openSp(),
+  'tour-at': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const pd = isDate(r.planDate) && r.planDate > today() ? r.planDate : today(); S.tourDay = pd === today() ? 'ce-soir' : 'demain'; S.tourSlot = r.planSlot || (twoRounds(pd) ? 'soir' : null); S.tourSlotUser = false; setView('tournee'); },
   'sp-pick': (a) => { const c = spPresets()[+a.dataset.i], t = $('#sp-total'); if (!c || !t) return; $('#sp-type').value = c[0]; delete t.dataset.touched; spPrice(); $$('#sheet-root [data-act="sp-pick"]').forEach((b) => b.setAttribute('aria-pressed', String(b === a))); },
   'sp-save': (a) => spSave(a),
-  'xp-alarm': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r || xpAlarmMin(r) == null) return; xpAlarmGo(r); setTimeout(() => { if (SHEET && SHEET.kind === 'xpal') closeSheet(); if (S.view === 'tournee') renderTournee(); }, 800); },
+  'xp-alarm': (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r || xpAlarmMin(r) == null) return; xpAlarmGo(r); setTimeout(() => { if (SHEET && SHEET.kind === 'xpal') closeSheet(); render(); }, 800); },
   'xp-alarm-test': () => { location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(XP_SHORTCUT)}&input=text&text=${encodeURIComponent(hhmm((nowMin() + 2) % 1440))}`; },
   'xp-done': async (a) => {
     const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const T = today();
