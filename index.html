@@ -817,7 +817,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '952da0420775';
+const APP_VERSION = '77f90078df8a';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -3429,21 +3429,30 @@ const NOT_NAME = new Set(('bon bien ok oui non ouais possible parfait top carre 
   + 'frero frerot frere bro salut bonjour bonsoir slt hello coucou yo wesh cc hey azy vazi vas vasy vzy aller allez dispo libre en de du des et ou si je tu il elle on nous vous pareil exact exactement mais donc car avec sans chez bah ben bref genre trop tres ah oh euh hmm stp svp mdr ptdr lol jsp jpp ouai voila voici ici la-bas').split(' '));
 const okName = (w) => !!w && w.length >= 2 && !NOT_NAME.has(norm(w).replace(/[^a-z-]/g, '')) && !CITIES.some((c) => normC(c) === normC(w));
 // Codes postaux qui ne désignent qu'une commune du coin
-const CP_CITY = { 38000: 'Grenoble', 38100: 'Grenoble', 38130: 'Échirolles', 38400: 'Saint-Martin-d’Hères', 38240: 'Meylan', 38920: 'Crolles', 38600: 'Fontaine', 38170: 'Seyssinet-Pariset', 38180: 'Seyssins', 38610: 'Gières', 38640: 'Claix', 38760: 'Varces', 38340: 'Voreppe', 38220: 'Vizille' };
+const CP_CITY = { 38000: 'Grenoble', 38100: 'Grenoble', 38130: 'Échirolles', 38400: 'Saint-Martin-d’Hères', 38240: 'Meylan', 38920: 'Crolles', 38600: 'Fontaine', 38170: 'Seyssinet-Pariset', 38180: 'Seyssins', 38640: 'Claix' };
 // Rue écrite par le client : « 12 bis rue des Alpes », « allée des Lilas au 4 », « 13 avenues du Général 38130 »…
 const ST_W = 'rue|avenue|boulevard|chemin|allée|allee|place|impasse|route|cours|cour|quai|square|résidence|residence|lotissement|montée|montee|passage|esplanade|galerie|hameau|clos|sentier|parvis|faubourg|promenade|cité|cite|domaine|rond-point|chaussée|chaussee|ruelle|traverse';
 const ST_W1 = 'rue|avenue|boulevard|chemin|allée|allee|place|impasse|route|cours|quai|square|résidence|residence|lotissement|montée|montee|esplanade|hameau|faubourg|promenade|rond-point';
 const ST_NUM = new RegExp(`(?:^|[^\\d])(\\d{1,4})\\s*(bis|ter)?\\s*,?\\s*(${ST_W}|av|bd|bld|blvd|ch|chem|imp|pl|rte|r)s?\\.?\\s+(.+)$`, 'i');
 const ST_ONLY = new RegExp(`(?:^|[\\s'’])(${ST_W1})s?\\s+(.+)$`, 'i');
-// Fin du nom de la rue : ponctuation, code postal, téléphone, ou un mot de la phrase (« à Échirolles », « ce soir »…)
-const ST_END = /[,;!?()\n]|\s-\s|\s(?:à|a|au|aux|sur|vers|stp|svp|merci|pour|c['’]est|je|j['’]|tu|si|quand|ou|chez|dans|devant|près|pres|entre|après|apres|avant|bâtiment|batiment|bât|bat|appartement|appart|apt|étage|etage|code|interphone|digicode|porte|ce|demain|tel|tél|numéro|numero|n°|mon|ma|mes|svp|merci)(?=[\s,.!?'’]|$)|\s\d{5}(?!\d)|\s(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/i;
+// Fin du nom de la rue : ponctuation, code postal, téléphone, un mot de la phrase (« stp », « ce soir »…),
+// « à / au / vers… » suivi d'un numéro, d'une heure ou d'un article, ou un complément (« bât B », « porte 12 », « 3e étage »).
+// Un mot qui fait partie du nom (« rue de la Porte de France », « place aux Herbes ») ne coupe pas la rue.
+const ST_END = [
+  /[,;!?()\n]|\s-\s|\s\d{5}(?!\d)|\s(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/,
+  /\s(?:stp|svp|merci|c['’]est|j['’]|demain|tel|tél|numéro|numero|n°)(?=[\s,.!?'’]|$)/i,
+  /\s(?:je|tu|si|quand|ou|mon|ma|mes|ce|pour)(?=[\s,.!?'’]|$)/,
+  /\s(?:à|a|au|sur|vers|chez|dans|devant|près|pres|entre|après|apres|avant)\s+(?=\d|(?:le|la|les|un|une|côté|cote|coté)\s|l['’])/i,
+  /\s(?:bâtiment|batiment|bât|bat|appartement|appart|apt|étage|etage|code|interphone|digicode|porte|escalier|esc)\.?\s+(?=\d|[A-Z](?![a-zà-ÿ]))/i,
+  /\s\d{1,2}\s?(?:e|er|ère|ème|eme)\s+[ée]tage/i,
+];
 function streetIn(line) {
   const cut = (rest) => {
-    const m = (' ' + rest).match(ST_END), end = m ? Math.max(0, m.index - 1) : rest.length;
+    const end = Math.min(rest.length, ...ST_END.map((re) => { const m = (' ' + rest).match(re); return m ? Math.max(0, m.index - 1) : rest.length; }));
     let nm = rest.slice(0, end).replace(/[.\s]+$/, '').trim(); const tail = rest.slice(end);
     // « rue des Alpes Crolles » : la commune collée au nom de la rue est enlevée (pas « avenue de Grenoble »)
     const tk = nm.split(/\s+/);
-    for (let k = 1; k < tk.length; k++) if (!/^(de|du|des|d['’].*|la|le|les)$/i.test(tk[k - 1]) && normC(findCity(tk.slice(k).join(' '))) === normC(tk.slice(k).join(' '))) { nm = tk.slice(0, k).join(' '); break; }
+    for (let k = 1; k < tk.length; k++) if (!/^(de|du|des|d['’].*|la|le|les)$/i.test(tk[k - 1]) && normC(findCity(tk.slice(k).join(' '))) === normC(tk.slice(k).join(' '))) { nm = tk.slice(0, k).join(' ').replace(/\s+(?:à|a|au|sur|vers|en)$/i, ''); break; }
     return { nm: nm.split(/\s+/).slice(0, 7).join(' '), tail };
   };
   let m = line.match(ST_NUM);
@@ -3484,7 +3493,8 @@ function parseDemande(txt, o = {}) {
     if (pl) { let a = pl.replace(ph ? ph[0] : '', ''), b; do { b = a; a = strip(a); } while (a !== b); r.address = a; r.meet = true; }
   }
   const pc = txt.match(/\b(38\d{3}|73\d{3})\b[ \t]*([A-Za-zÀ-ÿ’' -]{3,40})?/);
-  r.city = findCity(pc && pc[2] ? pc[2] : '') || (pc && CP_CITY[pc[1]]) || findCity(txt) || (pc && pc[2] && pc[2].trim().length >= 3 ? pc[2].trim() : pc ? pc[1] : '');
+  // La commune écrite passe avant le code postal (un code peut couvrir plusieurs communes : seuls les codes d'une seule commune sont traduits)
+  r.city = findCity(pc && pc[2] ? pc[2] : '') || findCity(txt) || (pc && CP_CITY[pc[1]]) || (pc && pc[2] && pc[2].trim().length >= 3 ? pc[2].trim() : pc ? pc[1] : '');
   const q = txt.match(/(\d+)\s*manettes?/i) || (/\bdeux\s+manettes?\b/i.test(txt) ? [0, 2] : /\btrois\s+manettes?\b/i.test(txt) ? [0, 3] : null);
   if (q) r.qty = Math.max(1, Math.min(10, +q[1]));
   // Prénom : seulement quand le client le dit (« je m'appelle Yanis », « c'est Yanis »)
