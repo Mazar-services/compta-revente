@@ -817,7 +817,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'd205c63214a3';
+const APP_VERSION = '4eaa950de571';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -3488,9 +3488,15 @@ function parseDemande(txt, o = {}) {
   } else {
     const al = lines.find((l) => /\b38\d{3}\b/.test(l));
     if (al) {
-      // Tout le message sur une ligne : seulement le dernier morceau avant le code postal (après la dernière question ou virgule)
-      const sg = al.replace(ph ? ph[0] : '', '').replace(/\b38\d{3}\b.*$/, '').split(/\s*[?!]+\s*|\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean);
-      let a = sg.pop() || ''; if (sg.length && /^\d{1,4}\s*(bis|ter)?$/i.test(sg[sg.length - 1])) a = sg.pop() + ' ' + a;
+      // Tout le message sur une ligne : la dernière phrase avant le code postal, à partir du dernier morceau qui commence par un numéro
+      // (« …tu peux me prêter une manette ? 5 rue X » → « 5 rue X » ; « 12 Le Village, bâtiment B » reste entier)
+      const sen = al.replace(ph ? ph[0] : '', '').replace(/\b38\d{3}\b.*$/, '').split(/[?!]+/).map((x) => x.trim()).filter(Boolean).pop() || '';
+      let sg = sen.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+      const n0 = sg.map((x) => /^\d{1,4}\b/.test(x)).lastIndexOf(true);
+      // Ce qui est avant le numéro n'est coupé que si c'est du bavardage (« Bâtiment B, 12 Le Village » reste entier)
+      const chat = /\b(je|j['’]|tu|t['’]|manettes?|salut|bonjour|bonsoir|coucou|peux|merci|stp|svp|c['’]est|ma|mon)\b/i;
+      if (n0 > 0) { if (sg.slice(0, n0).some((x) => chat.test(x))) sg = sg.slice(n0); } else if (n0 < 0) while (sg.length > 1 && /^(salut|bonjour|bonsoir|coucou|slt|cc|hello|wesh|yo)\b/i.test(sg[0])) sg.shift();
+      const a = sg.join(', ');
       r.address = a.replace(/^(j['’]habite|je suis|j['’]suis|c['’]est)\s+((au|à|a)\s+)?/i, '').trim();
     }
   }
@@ -7350,6 +7356,8 @@ function bind() {
     if (e.target.id === 'x-now' || e.target.id === 'x-time') xpSync();
     if (e.target.id === 'sp-type' || e.target.id === 'sp-qty') { spPrice(); if (e.target.id === 'sp-type') $$('#sheet-root [data-act="sp-pick"]').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.startsWith(e.target.value.trim() + ' · ')))); }
     if (e.target.id === 'x-qty' || e.target.id === 'x-type' || e.target.id === 'x-j2') { const f = $('#x-j2-f'); if (f) f.hidden = !isDriftType(val('x-type')); const t = $('#x-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('x-qty')) || 1, val('x-type').trim(), Number(val('x-j2')) || 0)); }
+    // Case « manette de prêt » touchée à la main : la lecture du message ne la recoche plus
+    if (e.target.id === 'd-loan') e.target.dataset.touched = '1';
     if (e.target.id === 'd-qty' || e.target.id === 'd-j2') { if (e.target.id === 'd-qty') e.target.dataset.touched = '1'; const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, val('d-type'), Number(val('d-j2')) || 0)); }
     if (e.target.id === 'd-type') { e.target.dataset.touched = '1'; const f = $('#d-j2-f'); if (f) f.hidden = !isDriftType(e.target.value.trim()); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, e.target.value.trim(), Number(val('d-j2')) || 0)); }
     if (e.target.id === 'r-picked') repSections();
