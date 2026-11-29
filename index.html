@@ -287,7 +287,8 @@ textarea.ad-t{min-height:0;font-weight:700} textarea.ad-d{min-height:300px;font-
 .xp-r{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)} .xp-r:first-of-type{border-top:0;padding-top:2px} .xp-h{font-size:15px} .xp-r.late .xp-h{color:var(--bad)} .xp-al{font-size:12.5px;color:var(--ink-2)} .xp-al.ok{color:var(--good);font-weight:700}
 .fu-bub{margin:0;padding:10px 12px;border-radius:14px 14px 14px 4px;background:var(--accent-soft);color:var(--ink);font-size:13.5px;line-height:1.45;white-space:pre-wrap} .pill.rp-xp{background:var(--accent-soft);color:var(--accent)} ol.xp-steps{margin:0;padding-left:20px;display:grid;gap:4px}
 .stop-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap} .stop-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);font-weight:800;font-size:13px}
-.stop-t{font-size:16px;font-variant-numeric:tabular-nums} .stop-m{font-size:14px;line-height:1.45} .stop-m a{color:var(--accent);text-decoration:none}
+.stop-t{font-size:16px;font-variant-numeric:tabular-nums}
+.leg{display:flex;align-items:center;gap:8px;margin:-9px 6px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0} .leg::before,.leg::after{content:'';flex:1;border-top:1px dashed var(--line)} .stop-m{font-size:14px;line-height:1.45} .stop-m a{color:var(--accent);text-decoration:none}
 .stop-a{display:flex;flex-wrap:wrap;gap:6px} .stop-a .grow{flex:1 1 auto}
 .chip.warn{height:26px;padding:0 9px;font-size:12px;border-color:var(--bad);color:var(--bad);vertical-align:middle}
 .stop-mv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px} .stop-mv .chip{height:30px;padding:0 11px;font-size:12.5px}
@@ -816,7 +817,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'dfe315c9a074';
+const APP_VERSION = '952da0420775';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -3423,44 +3424,90 @@ function findCity(text) {
   return CITIES.slice().sort((a, b) => b.length - a.length).find((c) => new RegExp(`\\b${normC(c)}\\b`).test(t)) || '';
 }
 // Lit le message du client : téléphone, adresse, commune, prénom, nombre de manettes
-function parseDemande(txt) {
+// Mots qui ne sont jamais un prénom (« c'est bon », « Parfait nickel », « Azy »…)
+const NOT_NAME = new Set(('bon bien ok oui non ouais possible parfait top carre note cool nickel good super vrai ca moi toi mon ma mes le la les un une pour sur quand quoi combien normal juste mieux fait pas plus tout rien ici demain ce cette merci daccord dacc regle clair chaud grave vraiment urgent quel quelle encore toujours deja comme aussi '
+  + 'frero frerot frere bro salut bonjour bonsoir slt hello coucou yo wesh cc hey azy vazi vas vasy vzy aller allez dispo libre en de du des et ou si je tu il elle on nous vous pareil exact exactement mais donc car avec sans chez bah ben bref genre trop tres ah oh euh hmm stp svp mdr ptdr lol jsp jpp ouai voila voici ici la-bas').split(' '));
+const okName = (w) => !!w && w.length >= 2 && !NOT_NAME.has(norm(w).replace(/[^a-z-]/g, '')) && !CITIES.some((c) => normC(c) === normC(w));
+// Codes postaux qui ne désignent qu'une commune du coin
+const CP_CITY = { 38000: 'Grenoble', 38100: 'Grenoble', 38130: 'Échirolles', 38400: 'Saint-Martin-d’Hères', 38240: 'Meylan', 38920: 'Crolles', 38600: 'Fontaine', 38170: 'Seyssinet-Pariset', 38180: 'Seyssins', 38610: 'Gières', 38640: 'Claix', 38760: 'Varces', 38340: 'Voreppe', 38220: 'Vizille' };
+// Rue écrite par le client : « 12 bis rue des Alpes », « allée des Lilas au 4 », « 13 avenues du Général 38130 »…
+const ST_W = 'rue|avenue|boulevard|chemin|allée|allee|place|impasse|route|cours|cour|quai|square|résidence|residence|lotissement|montée|montee|passage|esplanade|galerie|hameau|clos|sentier|parvis|faubourg|promenade|cité|cite|domaine|rond-point|chaussée|chaussee|ruelle|traverse';
+const ST_W1 = 'rue|avenue|boulevard|chemin|allée|allee|place|impasse|route|cours|quai|square|résidence|residence|lotissement|montée|montee|esplanade|hameau|faubourg|promenade|rond-point';
+const ST_NUM = new RegExp(`(?:^|[^\\d])(\\d{1,4})\\s*(bis|ter)?\\s*,?\\s*(${ST_W}|av|bd|bld|blvd|ch|chem|imp|pl|rte|r)s?\\.?\\s+(.+)$`, 'i');
+const ST_ONLY = new RegExp(`(?:^|[\\s'’])(${ST_W1})s?\\s+(.+)$`, 'i');
+// Fin du nom de la rue : ponctuation, code postal, téléphone, ou un mot de la phrase (« à Échirolles », « ce soir »…)
+const ST_END = /[,;!?()\n]|\s-\s|\s(?:à|a|au|aux|sur|vers|stp|svp|merci|pour|c['’]est|je|j['’]|tu|si|quand|ou|chez|dans|devant|près|pres|entre|après|apres|avant|bâtiment|batiment|bât|bat|appartement|appart|apt|étage|etage|code|interphone|digicode|porte|ce|demain|tel|tél|numéro|numero|n°|mon|ma|mes|svp|merci)(?=[\s,.!?'’]|$)|\s\d{5}(?!\d)|\s(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/i;
+function streetIn(line) {
+  const cut = (rest) => {
+    const m = (' ' + rest).match(ST_END), end = m ? Math.max(0, m.index - 1) : rest.length;
+    let nm = rest.slice(0, end).replace(/[.\s]+$/, '').trim(); const tail = rest.slice(end);
+    // « rue des Alpes Crolles » : la commune collée au nom de la rue est enlevée (pas « avenue de Grenoble »)
+    const tk = nm.split(/\s+/);
+    for (let k = 1; k < tk.length; k++) if (!/^(de|du|des|d['’].*|la|le|les)$/i.test(tk[k - 1]) && normC(findCity(tk.slice(k).join(' '))) === normC(tk.slice(k).join(' '))) { nm = tk.slice(0, k).join(' '); break; }
+    return { nm: nm.split(/\s+/).slice(0, 7).join(' '), tail };
+  };
+  let m = line.match(ST_NUM);
+  if (m) { const { nm } = cut(m[4]); if (nm.length >= 2) return { a: `${m[1]}${m[2] ? ' ' + m[2] : ''} ${m[3]} ${nm}`, num: true }; }
+  m = line.match(ST_ONLY);
+  if (m) {
+    const { nm, tail } = cut(m[2]), n = tail.match(/^\s*(?:,|au|n°|no|numéro|numero)\s*(\d{1,4})\s*(bis|ter)?\b/i);
+    if (n && nm.length >= 2) return { a: `${n[1]}${n[2] ? ' ' + n[2] : ''} ${m[1]} ${nm}`, num: true };
+    // Sans numéro : seulement un vrai nom de rue (« cours Berriat », « rue de la Paix »), pas « pas de place pour… »
+    if (nm.length >= 3 && /^(?:(?:de|du|des|la|le|les|saint|st)\b|d['’]|l['’]|\p{Lu})/u.test(nm)) return { a: `${m[1]} ${nm}`, num: false };
+  }
+  return null;
+}
+// Lit le message du client : téléphone, adresse, commune, prénom, nombre de manettes.
+// o.ocr : texte lu sur une capture (une bulle du client par ligne) : le prénom ne vient que d'une phrase claire, jamais d'un mot pris au hasard.
+function parseDemande(txt, o = {}) {
   const r = { name: '', phone: '', address: '', city: '', qty: 1 };
-  const lines = String(txt || '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
-  const ph = String(txt).match(/(?:\+33\s?|0033\s?|0)[1-9](?:[\s.-]?\d{2}){4}/);
+  // Chiffres mal lus sur une capture (« O6 12… ») : corrigés seulement dans ce qui ressemble à un numéro
+  txt = String(txt || '').replace(/(?:\+33\s?|0033\s?|[0O])[1-9lI](?:[\s.-]?[0-9OolI]{2}){4}/g, (m) => (/\d{3}/.test(m.replace(/\D/g, '')) ? m.replace(/[Oo]/g, '0').replace(/[lI]/g, '1') : m));
+  const lines = txt.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const ph = txt.match(/(?:\+33\s?|0033\s?|0)[1-9](?:[\s.-]?\d{2}){4}/);
   if (ph) r.phone = ph[0].replace(/^(\+33|0033)\s?/, '0').replace(/[\s.-]/g, '').replace(/(\d{2})(?=\d)/g, '$1 ').trim();
-  const street = /\d+\s*(bis|ter)?\s*,?\s*(rue|avenue|av\b|av\.|bd|boulevard|chemin|ch\.|allée|allee|place|impasse|route|rte|cours|quai|square|résidence|residence|lotissement|lot\.|montée|montee|passage|esplanade|galerie|hameau|clos)\b/i;
-  const body = String(txt).replace(ph ? ph[0] : '\u0000', ' ');
-  const sm = body.match(new RegExp(street.source + '[^,\\n\\d]*', 'i'));
-  if (sm) {
-    let a = sm[0];
-    const cty = findCity(a); if (cty) a = a.slice(0, normC(a).indexOf(normC(cty)) >= 0 ? a.toLowerCase().search(new RegExp(normC(cty).split(' ')[0], 'i')) : a.length);
-    a = a.replace(/\s+(ma|mes|une|deux|trois)\s+manettes?.*$/i, '').replace(/\s+manettes?.*$/i, '');
-    r.address = a.replace(/\s{2,}/g, ' ').replace(/[,\s.]+$/, '').trim();
-  } else { const al = lines.find((l) => /\b38\d{3}\b/.test(l)); if (al) r.address = al.replace(ph ? ph[0] : '', '').replace(/[,\s]+$/, '').trim(); }
+  // Adresse : la première avec un numéro ; sinon la dernière rue citée (le client précise souvent après coup)
+  const cands = lines.map((l) => ({ l, s: streetIn(ph ? l.replace(ph[0], ' ') : l) })).filter((x) => x.s);
+  const best = cands.find((x) => x.s.num) || cands[cands.length - 1];
+  if (best) {
+    r.address = best.s.a.replace(/\s{2,}/g, ' ').trim();
+    // Rue sans numéro avec un repère (« à côté de la pizzeria ») : c'est un lieu de rendez-vous
+    if (!best.s.num && /(à|a) c[ôo]t[ée]|devant|en face|pr[èe]s d|au coin|\bbar\b|parking|arr[êe]t/i.test(best.l + ' ' + lines.join(' '))) {
+      r.meet = true; r.meetTxt = best.l.replace(/^(c['’]est|je suis|on se voit|rdv|rendez-vous)\s*:?\s*/i, '').replace(/[.!?\s]+$/, '');
+    }
+  } else { const al = lines.find((l) => /\b38\d{3}\b/.test(l)); if (al) r.address = al.replace(ph ? ph[0] : '', '').replace(/\b38\d{3}\b.*$/, '').replace(/^(j['’]habite|je suis|j['’]suis|c['’]est)\s+((au|à|a)\s+)?/i, '').replace(/[,\s]+$/, '').trim(); }
   // Pas d'adresse mais un lieu (« devant la mosquée de SMH », « arrêt de tram… ») : c'est un rendez-vous
   if (!r.address) {
-    const PL = /(mosqu[ée]e|gare\b|tram|arr[êe]t|lyc[ée]e|coll[èe]ge|[ée]cole|\bfac\b|universit|campus|centre commercial|carrefour|auchan|leclerc|intermarch|lidl|casino|parking|[ée]glise|mairie|stade|piscine|mcdo|mcdonald|burger king|kfc|grand.?place|h[ôo]pital|\bchu\b|pharmacie|boulangerie|station|caserne|parc\b|place\s+[A-ZÀ-Ý]|résidence|residence|bâtiment|batiment)/i;
-    const pl = lines.find((l) => PL.test(l) && !MINE.test(l));
+    const PL = /(mosqu[ée]e|gare\b|tram|arr[êe]t|lyc[ée]e|coll[èe]ge|[ée]cole|\bfac\b|universit|campus|centre commercial|carrefour|auchan|leclerc|intermarch|lidl|casino|parking|[ée]glise|mairie|stade|piscine|mcdo|mcdonald|burger king|kfc|grand.?place|h[ôo]pital|\bchu\b|pharmacie|boulangerie|station|caserne|parc\b|résidence|residence|bâtiment|batiment)/i;
+    const pl = lines.find((l) => (PL.test(l) || /\bplace\s+[A-ZÀ-Ý]/.test(l)) && !MINE.test(l));
     const strip = (t) => t.trim().replace(/^(je suis|on se voit|on se retrouve|rdv|rendez-vous|rejoins-moi|c'est)\s*:?\s*/i, '').replace(/^(devant|à côté de|a cote de|en face de)\s+/i, '').replace(/^(à|a|au|aux|la|le|les)\s+/i, '').replace(/^l['’]\s*/i, '').replace(/[,.!?\s]+$/, '');
     if (pl) { let a = pl.replace(ph ? ph[0] : '', ''), b; do { b = a; a = strip(a); } while (a !== b); r.address = a; r.meet = true; }
   }
-  const pc = String(txt).match(/\b(38\d{3})\s+([A-Za-zÀ-ÿ’' -]{3,40})/);
-  r.city = findCity(pc ? pc[2] : '') || findCity(txt) || (pc ? pc[2].trim() : '');
-  if (r.city === 'Grenoble' && pc && pc[1] === '38100') r.city = 'Grenoble';
-  const q = String(txt).match(/(\d+)\s*manettes?/i) || (/\bdeux\s+manettes?\b/i.test(txt) ? [0, 2] : /\btrois\s+manettes?\b/i.test(txt) ? [0, 3] : null);
+  const pc = txt.match(/\b(38\d{3}|73\d{3})\b[ \t]*([A-Za-zÀ-ÿ’' -]{3,40})?/);
+  r.city = findCity(pc && pc[2] ? pc[2] : '') || (pc && CP_CITY[pc[1]]) || findCity(txt) || (pc && pc[2] && pc[2].trim().length >= 3 ? pc[2].trim() : pc ? pc[1] : '');
+  const q = txt.match(/(\d+)\s*manettes?/i) || (/\bdeux\s+manettes?\b/i.test(txt) ? [0, 2] : /\btrois\s+manettes?\b/i.test(txt) ? [0, 3] : null);
   if (q) r.qty = Math.max(1, Math.min(10, +q[1]));
-  const nm = String(txt).match(/(?:je m['’]appelle|moi c['’]est|c['’]est|prénom\s*:?|prenom\s*:?|nom\s*:)\s*([A-Za-zÀ-ÿ-]{2,20})/i) || String(txt).match(/\b(?:c|ct|cest)\s+([A-ZÀ-Ý][a-zà-ÿ-]{1,19})/);
-  if (nm) r.name = nm[1];
-  else if (/^\s*([A-ZÀ-Ý][a-zà-ÿ-]{1,19})(?=[\s,.:]|$)/.test(txt) && !/^\s*(salut|bonjour|bonsoir|slt|hello|coucou|yo|wesh|cc|hey|oui|ok)\b/i.test(txt)) r.name = String(txt).trim().match(/^([A-ZÀ-Ý][a-zà-ÿ-]{1,19})/)[1];
-  else {
-    const cand = lines.find((l) => !/\d/.test(l) && l.split(/\s+/).length <= 2 && l.length <= 24 && !/manette|drift|bonjour|salut|slt|hello|merci|ok|adresse/i.test(l));
-    if (cand) r.name = cand.replace(/[,.!]/g, '');
+  // Prénom : seulement quand le client le dit (« je m'appelle Yanis », « c'est Yanis »)
+  const said = [
+    txt.match(/(?:je m['’]appelle|moi c['’]est|mon (?:pr[ée]nom|nom) (?:c['’]est|est)|pr[ée]nom\s*:|\bnom\s*:)\s*([A-Za-zÀ-ÿ-]{2,20})/i),
+    txt.match(/(?:^|[.!,\n]\s*|(?:[Bb]onjour|[Bb]onsoir|[Ss]alut|[Ss]lt|[Hh]ello|[Cc]oucou|[Cc]c)\s*,?\s*)[Cc]['’]est\s+([A-ZÀ-Ý][a-zà-ÿ-]{1,19})(?![a-zà-ÿ])/),
+    txt.match(/(?:^|\n|[Ss]alut|[Bb]onjour|[Bb]onsoir|[Ss]lt|[Cc]oucou|[Hh]ello|[Yy]o|[Ww]esh)[\s,]*(?:[Cc]|[Cc]t|[Cc]est)\s+([A-ZÀ-Ý][a-zà-ÿ-]{1,19})(?![a-zà-ÿ])/),
+  ].find((m) => m && okName(m[1]));
+  if (said) { r.name = said[1]; r.nameSure = true; }
+  else if (!o.ocr) {
+    // Texte collé à la main : le premier mot (« Yanis, 06… »), ou une ligne courte qui ressemble à un prénom
+    const first = txt.trim().match(/^([A-ZÀ-Ý][a-zà-ÿ-]{1,19})(?=[\s,.:]|$)/);
+    if (first && okName(first[1])) r.name = first[1];
+    else {
+      const cand = lines.find((l) => !/\d/.test(l) && l.split(/\s+/).length <= 2 && l.length <= 24 && l.split(/\s+/).every((w) => okName(w.replace(/[,.!]/g, ''))) && !/manette|drift|adresse/i.test(l));
+      if (cand) r.name = cand.replace(/[,.!]/g, '');
+    }
   }
   // Demande venue du formulaire : lignes « Champ : valeur », plus fiables que tout le reste
   const lab = {};
   lines.forEach((l) => { const m = l.match(/^\s*([A-Za-zÀ-ÿ' ]{3,20})\s*[:：]\s*(.+)$/); if (m) lab[normC(m[1])] = m[2].trim(); });
   const g = (...k) => { for (const x of k) if (lab[x]) return lab[x]; return ''; };
-  if (g('prenom', 'nom', 'prenom ou pseudo')) r.name = g('prenom', 'nom', 'prenom ou pseudo').split(/\s+/)[0];
+  if (g('prenom', 'nom', 'prenom ou pseudo')) { r.name = g('prenom', 'nom', 'prenom ou pseudo').split(/\s+/)[0]; r.nameSure = true; }
   if (g('telephone', 'tel', 'numero')) r.phone = g('telephone', 'tel', 'numero').replace(/^(\+33|0033)\s?/, '0').replace(/[\s.-]/g, '').replace(/(\d{2})(?=\d)/g, '$1 ').trim();
   if (g('adresse')) r.address = g('adresse');
   if (g('commune', 'ville')) r.city = findCity(g('commune', 'ville')) || g('commune', 'ville');
@@ -3646,7 +3693,7 @@ function planRound(G, o) {
       if (g.fix != null) { if (t < g.fix) w = g.fix - t; else l = t - g.fix; } else if (t < o.t0) w = o.t0 - t;
       t += w; wait += w; late += l;
       if (g.fix == null && t > o.t1) over += t - o.t1;
-      const a = { arr: t, wait: w, late: l }; t += o.stop; prev = g.k; return a;
+      const a = { arr: t, wait: w, late: l, drv: d, prev }; t += o.stop; prev = g.k; return a;
     });
     const back = G.length ? o.drive(prev, null) : 0;
     return { dep, at, drive: drive + back, wait, late, over, end: t + back };
@@ -3702,6 +3749,9 @@ function tourStops(D, slot) {
     if (!known) return a == null || b == null ? 0 : EST_DRIVE;
     const i = a == null ? 0 : ix[a], j = b == null ? opt.keys.length + 1 : ix[b]; return i == null || j == null ? EST_DRIVE : opt.mat[i][j];
   };
+  // Un trajet est connu s'il vient du dernier calcul (les deux lieux sur la carte) ; sinon c'est un temps forfaitaire, pas affiché
+  const onMap = (k) => k == null || (opt.ng != null ? ix[k] <= opt.ng : !byK[k] || !!byK[k].geo);
+  const legOk = (a, b) => known && (a != null || fromOk) && (a == null || ix[a] != null) && ix[b] != null && onMap(a) && onMap(b);
   const go = lv ? null : goOf(K);
   // Tournée en cours : les clients peuvent être vus dès que tu es parti, même avant l'heure prévue de la tournée
   const P = { t0: lv ? Math.min(toMin(c.start), lv.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive, hard: !!c.weekend, dep0: lv ? lv.t : go, now: D === today() && !lv ? nowMin() : null };
@@ -3735,6 +3785,7 @@ function tourStops(D, slot) {
   groups.forEach((g, i) => {
     const a = at.get(g);
     g.n = i + 1; g.arr = Math.round(a.arr); g.late = Math.round(a.late); g.wait = Math.round(a.wait);
+    g.drv = a.drv; g.legOk = legOk(a.prev, g.k); g.legFrom = a.prev == null ? 'start' : byK[a.prev] ? 'stop' : 'done';
     g.items.forEach((s) => {
       s.n = g.n; s.from = g.arr; s.to = g.arr + 20; s.late = g.late; s.wait = g.wait;
       const v = sent[`${K}:${s.r.id}:${s.kind}`], ann = v && typeof v === 'object' && v.p != null ? v : s.own != null ? { p: s.own + 5, a: `à ${hm(s.own)}` } : { p: endM, a: pl };
@@ -3744,7 +3795,7 @@ function tourStops(D, slot) {
   const out = groups.flatMap((g) => g.items);
   out.groups = groups; out.dep = Math.round(plan.dep); out.t0 = P.t0; out.live = lv; out.byNow = !!plan.byNow; out.go = go;
   out.end = known ? Math.round(plan.end) : groups.length ? groups[groups.length - 1].arr + stopMin + 15 : P.t0;
-  out.optOk = state === 'ok'; out.optState = state;
+  out.optOk = state === 'ok'; out.optState = state; out.real = !!(known && opt.real);
   return out;
 }
 
@@ -3995,7 +4046,7 @@ async function optimizeRound1(auto, tried, quiet) {
   const OR = LS.get('tourOrd', {}), OT = LS.get('tourOpt', {});
   OR[K] = seqG.flatMap((g) => g.items.map((x) => x.r.id));
   const fixK = {}, idsK = {}; G.forEach((g) => { if (g.fix != null) fixK[g.k] = g.fix; idsK[g.k] = g.items.map((x) => [x.r.id, x.kind]); });
-  OT[K] = { keys, mat, seq: seqG.map((g) => g.k), fix: fixK, ids: idsK, min: Math.round(plan.drive), real, live: live ? { t: live.t } : null, from: live ? null : fromKey(K, c) };
+  OT[K] = { keys, mat, ng, seq: seqG.map((g) => g.k), fix: fixK, ids: idsK, min: Math.round(plan.drive), real, live: live ? { t: live.t } : null, from: live ? null : fromKey(K, c) };
   // On ne garde que les tournées récentes
   const old = addDays(today(), -3); [OR, OT].forEach((o) => Object.keys(o).forEach((k) => { if (k.slice(0, 10) < old) delete o[k]; }));
   LS.set('tourOrd', OR); LS.set('tourOpt', OT);
@@ -4424,23 +4475,98 @@ function loadOcr() {
 }
 // Phrases de tes propres messages : on les retire pour ne garder que ce que dit le client
 const MINE = /merci pour ton message|à l'atelier, à crolles|dès que je sais quand|merci de m'avoir|tarif|garantie|envoie-moi|je passe récupérer|je passe la récupérer|je te (la|le|les) ramène|c'est noté|je t'envoie un message|je te préviens|à payer sur place|petit retard|j'arrive dans 10 min|remplis ce petit formulaire|voici mes réparations|paiement à la livraison/i;
-async function ocrImages(files, onProg) {
-  const T = await loadOcr(), out = [];
-  for (let i = 0; i < files.length; i++) {
-    const res = await T.recognize(files[i], 'fra', { logger: (m) => { if (m.status === 'recognizing text') onProg(Math.round(((i + m.progress) / files.length) * 100)); } });
-    let width = 0; try { const bm = await createImageBitmap(files[i]); width = bm.width; bm.close && bm.close(); } catch (e) {}
-    const W = (res.data && res.data.lines) || []; if (!width) width = Math.max(...W.map((l) => l.bbox.x1), 1);
-    const keepLeft = tourCfg().ocrLeft !== false;
-    W.forEach((l) => {
-      const t = l.text.replace(/\s+/g, ' ').trim();
-      if (!t || /^\d{1,2}[:h]\d{2}$/.test(t) || /^(lu|vu|envoyé|distribué|aujourd'hui|hier|delivered|seen|read)\b/i.test(t)) return;
-      if (MINE.test(t)) return;
-      // Bulles de droite = tes messages (iMessage, WhatsApp, TikTok, Insta) : on les écarte
-      if (keepLeft && l.bbox.x0 > width * 0.3) return;
-      out.push(t);
-    });
+// Textes de l'appli de messages (pas du client) : boutons, champ de saisie, dates, « Vu »…
+const OCR_UI = /partager la publication|r[ée]ponses? enr|^message|^imessage|^sms\b|^texto|envoyer un sticker|^(vu|lu|distribu[ée]|envoy[ée]|re[çc]u)\b|^(saisi|[ée]cri|tape)[a-z]* (un|ton) message|^aujourd|^hier\b|^(lun|mar|mer|jeu|ven|sam|dim)[a-z]*\.?\s+\d|^\d{1,2}\s+(janv|f[ée]v|mars|avr|mai|juin|juil|ao[uû]|sept|oct|nov|d[ée]c)|^\d{1,2}[:h]\d{2}\b|^(en ligne|actif|active)\b|^(a|as|tu as) r[ée]agi/i;
+// Mots du haut d'une conversation qui ne sont pas un nom
+const OCR_HEAD_NO = /^(user\d*|messages?|discussions?|chats?|conversations?|en|ligne|actif|active|vu|il|y|bo[iî]te|nouveau|nouvelle|tiktok|instagram|whatsapp|snapchat|contact|infos?|profil|appel|vid[ée]o|hier|aujourd.*)$/i;
+// Couleur du fond derrière une ligne (médiane des points) : une bulle bleue, violette ou verte = tes messages
+function ocrBg(px, W, H, b) {
+  const x0 = Math.max(0, Math.round(b.x0)), x1 = Math.min(W - 1, Math.round(b.x1)), y0 = Math.max(0, Math.round(b.y0)), y1 = Math.min(H - 1, Math.round(b.y1));
+  const sx = Math.max(1, Math.round((x1 - x0) / 60)), sy = Math.max(1, Math.round((y1 - y0) / 12)), R = [], G = [], B = [];
+  for (let y = y0; y <= y1; y += sy) for (let x = x0; x <= x1; x += sx) { const i = (y * W + x) * 4; R.push(px[i]); G.push(px[i + 1]); B.push(px[i + 2]); }
+  const md = (a) => a.sort((p, q) => p - q)[a.length >> 1] || 0;
+  return [md(R), md(G), md(B)];
+}
+// Nom affiché en haut de la conversation (prénom ou pseudo du client), lu à part
+async function ocrHead(w, cv, W, H) {
+  // Le nom est à droite de la flèche retour et de la photo, à gauche des boutons d'appel : on ne lit que cette bande
+  const x0 = Math.round(W * 0.195), ww = Math.round(W * 0.66) - x0, y0 = Math.round(H * 0.05), hh = Math.round(H * 0.085), c2 = document.createElement('canvas');
+  c2.width = ww; c2.height = hh;
+  const x = c2.getContext('2d', { willReadFrequently: true }); x.drawImage(cv, x0, y0, ww, hh, 0, 0, ww, hh);
+  // Seulement le texte (noir sur blanc) : les emoji et drapeaux collés au pseudo, en couleur, sont effacés
+  const im = x.getImageData(0, 0, c2.width, c2.height), d = im.data, lum = [];
+  for (let i = 0; i < d.length; i += 4 * 7) lum.push(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+  const darkBg = lum.sort((p, q) => p - q)[lum.length >> 1] < 128;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.3 * r + 0.59 * g + 0.11 * b, sat = Math.max(r, g, b) - Math.min(r, g, b);
+    const v = darkBg ? 255 - l : l; d[i] = d[i + 1] = d[i + 2] = sat > 50 ? 255 : v;
   }
-  return out.join('\n');
+  x.putImageData(im, 0, 0);
+  const res = await w.recognize(c2), all = (res.data && res.data.words) || [];
+  const txt = all.map((v) => v.text).join(' '), ph = txt.match(/(?:\+33\s?|0033\s?|0)[1-9](?:[\s.-]?\d{2}){4}/);
+  for (const v of all) {
+    // Lettre par lettre : un trait d'emoji (très fin, ou par-dessus la lettre d'avant) est enlevé ; un écart = fin du nom
+    let tx = '', prev = null, cmin = 100;
+    for (const y of v.symbols && v.symbols.length ? v.symbols : [{ text: v.text, confidence: v.confidence, bbox: v.bbox }]) {
+      const sh = Math.max(1, y.bbox.y1 - y.bbox.y0);
+      if (y.bbox.x1 - y.bbox.x0 < sh * 0.08 || (prev && y.bbox.x0 < prev.bbox.x0 + (prev.bbox.x1 - prev.bbox.x0) * 0.3)) continue;
+      if (prev && y.bbox.x0 - prev.bbox.x1 > sh * 0.6) break;
+      tx += y.text; cmin = Math.min(cmin, y.confidence); prev = y;
+    }
+    let n = (tx.match(/[\p{L}\d][\p{L}\d._'’-]*/u) || [''])[0].replace(/[._'’-]+$/, '');
+    if (/[._]/.test(n) && /^\p{L}{3,}/u.test(n)) n = n.split(/[._]/)[0]; // pseudo.38 → pseudo
+    if (/^\p{L}{2,}\d+$/u.test(n)) n = n.replace(/\d+$/, ''); // yanis38 → yanis
+    const nl = (n.match(/\p{L}/gu) || []).length;
+    // Assez sûr : un vrai mot bien lu (un petit pseudo comme « V2 » doit être très net)
+    if (n.length >= 2 && n.length <= 24 && nl >= 1 && cmin >= (nl >= 2 ? 60 : 80) && !OCR_HEAD_NO.test(n)) return { name: n, phone: ph ? ph[0] : '' };
+  }
+  return { name: '', phone: ph ? ph[0] : '' };
+}
+// Lit des captures d'une conversation (TikTok, Insta, SMS, WhatsApp…) :
+// seulement les bulles du client (fond gris ou blanc), tes bulles colorées et les textes de l'appli sont écartés ;
+// les lignes d'une même bulle sont recollées (une adresse sur deux lignes reste entière) ; le nom du haut est lu à part.
+async function ocrImages(files, onProg, dbg) {
+  const T = await loadOcr(), keepLeft = tourCfg().ocrLeft !== false;
+  let job = 0;
+  const w = await T.createWorker('fra', 1, { logger: (m) => { if (m.status === 'recognizing text' && job >= 0) onProg(Math.min(99, Math.round(((job + m.progress) / files.length) * 100))); } });
+  const out = [], seen = new Set(); let head = '', phone = '';
+  try {
+    for (let f = 0; f < files.length; f++) {
+      job = f;
+      const bm = await createImageBitmap(files[f]), W = bm.width, H = bm.height, cv = document.createElement('canvas');
+      cv.width = W; cv.height = H; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bm, 0, 0); if (bm.close) bm.close();
+      const px = cx.getImageData(0, 0, W, H).data, full = H / W > 1.75; // capture entière du téléphone : barre du haut et zone de saisie connues
+      const res = await w.recognize(cv), L = (res.data && res.data.lines) || [];
+      let prev = null;
+      L.forEach((l) => {
+        const b = l.bbox, yc = (b.y0 + b.y1) / 2;
+        const D = dbg ? { t: l.text.trim(), c: Math.round(l.confidence), x0: +(b.x0 / W).toFixed(2), x1: +(b.x1 / W).toFixed(2), y: +(yc / H).toFixed(3) } : null;
+        const no = (why) => { if (D) { D.no = why; dbg.push(D); } };
+        if (full && (b.y0 < H * 0.135 || yc > H * 0.9)) return no('bord');
+        // Photo du client ou icône lue comme des lettres, au début ou à la fin de la ligne
+        const ws = (l.words || []).filter((x) => x.text && x.text.trim());
+        const hw = (v) => Math.max(1, v.bbox.y1 - v.bbox.y0);
+        while (ws.length > 1 && (!/[\p{L}\d]/u.test(ws[0].text) || (ws[0].bbox.x0 < W * 0.12 && ws[0].bbox.x1 < W * 0.15 && (ws[1].bbox.x0 - ws[0].bbox.x1 > hw(ws[1]) * 0.6 || hw(ws[0]) > hw(ws[1]) * 1.4)))) ws.shift();
+        while (ws.length > 1 && !/[\p{L}\d]/u.test(ws[ws.length - 1].text)) ws.pop();
+        const t = (ws.length ? ws.map((x) => x.text).join(' ') : l.text).replace(/\s+/g, ' ').trim();
+        if (!/[\p{L}\d]{2}/u.test(t) || l.confidence < 45) return no('illisible');
+        if (OCR_UI.test(t) || MINE.test(t)) return no('appli');
+        const x0 = ws.length ? ws[0].bbox.x0 : b.x0, x1 = ws.length ? ws[ws.length - 1].bbox.x1 : b.x1;
+        const ly0 = ws.length ? Math.min(...ws.map((x) => x.bbox.y0)) : b.y0, ly1 = ws.length ? Math.max(...ws.map((x) => x.bbox.y1)) : b.y1, lh = Math.max(1, ly1 - ly0);
+        const bg = ocrBg(px, W, H, { x0, x1, y0: ly0 - lh * 0.25, y1: ly1 + lh * 0.25 }), colored = Math.max(...bg) - Math.min(...bg) >= 30;
+        if (D) D.bg = bg;
+        // Les bulles du client partent de la gauche ; tes bulles sont colorées ou collées à droite ; les dates sont centrées
+        if (keepLeft && (colored || x0 > W * 0.25 || (x1 > W * 0.9 && x0 > W * 0.2))) return no('toi');
+        if (D) dbg.push(D);
+        // Même bulle : ligne juste en dessous, alignée à gauche pareil
+        if (prev && ly0 - prev.y1 < Math.min(lh, prev.h) * 0.9 && Math.abs(x0 - prev.x0) < W * 0.06) { prev.t += (/-$/.test(prev.t) ? '' : ' ') + t; prev.y1 = ly1; return; }
+        prev = { t, x0, y1: ly1, h: lh }; out.push(prev);
+      });
+      if (full && !head) { job = -1; const hd = await ocrHead(w, cv, W, H); head = hd.name; phone = phone || hd.phone; }
+    }
+  } finally { try { await w.terminate(); } catch (e) {} }
+  const text = out.map((x) => x.t).filter((t) => { const k = norm(t); if (seen.has(k)) return false; seen.add(k); return true; }).join('\n');
+  return { text, head, phone };
 }
 
 // Une manette réparée part dans la prochaine tournée, celle annoncée au client dans le message « prête »
@@ -4942,6 +5068,12 @@ function renderTournee() {
   const nStops = stops.length ? stops[stops.length - 1].n : 0;
   const pickN = sum(stops.filter((s) => s.kind === 'pick'), (s) => repQty(s.r)), retN = sum(stops.filter((s) => s.kind === 'ret'), (s) => repQty(s.r));
   const cash = sum(stops.filter((s) => s.kind === 'ret'), (s) => (repPaid(s.r) ? restOwed(s.r) : repTotal(s.r)));
+  // Temps de route jusqu'à cet arrêt (depuis le départ ou l'arrêt d'avant), suit l'ordre affiché
+  const leg = (s) => {
+    const g = stops.groups[s.n - 1]; if (!g || !g.legOk) return '';
+    const from = g.legFrom !== 'start' ? '' : ` depuis ${lv ? lv.label || 'ton dernier arrêt' : fromLabel(K, c)}`;
+    return `<div class="leg">🚗 ${stops.real ? '' : '≈ '}${Math.max(1, Math.round(g.drv))} min${esc(from)}</div>`;
+  };
   const card = (s) => {
     const r = s.r, pick = s.kind === 'pick', nx = isT && s.n === 1;
     const adr = [r.address, r.city].filter(Boolean).join(', '), fx = s.at != null;
@@ -5001,7 +5133,7 @@ function renderTournee() {
       <label class="sw"><span class="sw-t"><b>Prévenir du retard automatiquement</b><small>Si tu vas arriver après l’heure annoncée, le message de retard s’ouvre tout prêt : tu n’as plus qu’à l’envoyer.</small></span><input type="checkbox" id="t-autolate" role="switch" ${c.autoLate !== false ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label>`
       : (() => { const other = slotsOf(D).filter((x) => x !== slot && tourStops(D, x).length); return `<p style="margin:0">Aucun arrêt ${momentTxt(D, slot)}.${other.length ? '' : ' Ajoute une demande dès qu’un client t’écrit : elle va dans la tournée que tu choisis, à la bonne place sur ton trajet.'}</p>${other.length ? `<div class="btns">${other.map((x) => `<button class="btn sm primary" data-act="tour-slot" data-v="${x}">Voir la tournée ${SLOT_NAMES[x] === 'Soir' ? 'du soir' : SLOT_NAMES[x] === 'Midi' ? 'de midi' : 'de l’après-midi'} (${tourStops(D, x).slice(-1)[0].n})</button>`).join('')}</div>` : ''}`; })()}
     </section>
-    ${stops.map(card).join('')}
+    ${stops.map((s, i) => (i && stops[i - 1].n === s.n ? '' : leg(s)) + card(s)).join('')}
     ${isT ? dayCard() : ''}
     ${fuCard()}
     ${fuelCard()}
@@ -5055,25 +5187,40 @@ async function demShot(inp) {
   const st = $('#d-shot-st'), files = [...inp.files]; inp.value = '';
   st.hidden = false; st.textContent = 'Lecture de la capture… (la première fois, quelques secondes de chargement)';
   try {
-    const txt = await ocrImages(files, (p) => { st.textContent = `Lecture de la capture… ${p} %`; });
-    if (!txt.trim()) { st.textContent = 'Je n’ai rien pu lire : essaie une capture plus nette, ou colle le texte.'; return; }
-    const ta = $('#d-paste'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + txt; demFill();
+    const o = await ocrImages(files, (p) => { st.textContent = `Lecture de la capture… ${p} %`; });
+    if (!o.text.trim() && !o.head && !o.phone) { st.textContent = 'Je n’ai rien pu lire : essaie une capture plus nette, ou colle le texte.'; return; }
+    // Le nom du haut de la conversation et son numéro (SMS) servent si le client ne les écrit pas
+    const ta = $('#d-paste'); ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + o.text;
+    ta.dataset.ocr = '1'; if (o.head) ta.dataset.head = o.head; if (o.phone) ta.dataset.hphone = o.phone;
+    demFill();
     st.textContent = 'Capture lue : vérifie les champs ci-dessous (et le texte lu, dans la case du haut).';
   } catch (e) { st.textContent = 'Lecture impossible (connexion ?) : réessaie, ou colle le texte.'; }
 }
 function demFill() {
-  const p = parseDemande(val('d-paste'));
+  const ta = $('#d-paste'); if (ta && !ta.value.trim()) ['ocr', 'head', 'hphone'].forEach((k) => delete ta.dataset[k]);
+  const hd = (ta && ta.dataset) || {}, p = parseDemande(val('d-paste'), { ocr: !!hd.ocr });
+  if (!p.phone && hd.hphone) p.phone = parseDemande(hd.hphone).phone;
   const before = val('d-addr') + '|' + val('d-city');
-  [['d-name', p.name], ['d-phone', p.phone], ['d-addr', p.address], ['d-city', p.city]].forEach(([id, v]) => { const x = $('#' + id); if (x && v && !x.dataset.touched) x.value = v; });
-  // Client déjà venu : on reprend son adresse
+  // Client déjà venu (même numéro) : on reprend son prénom et son adresse
   const known = p.phone && S.repairs.slice().reverse().find((r) => r.phone && r.phone.replace(/\s/g, '') === p.phone.replace(/\s/g, ''));
-  if (known) { [['d-name', known.client], ['d-addr', known.address], ['d-city', known.city]].forEach(([id, v]) => { const x = $('#' + id); if (x && !x.value && v) x.value = v; }); toast(`Client connu : ${known.client || p.phone}`); }
+  // Prénom : celui que le client écrit (« je m'appelle… »), sinon celui de ses fiches, sinon le nom en haut de la conversation
+  if (!p.nameSure) p.name = (known && known.client) || (hd.head ? hd.head[0].toUpperCase() + hd.head.slice(1) : '') || p.name;
+  [['d-name', p.name], ['d-phone', p.phone], ['d-addr', p.address], ['d-city', p.city]].forEach(([id, v]) => { const x = $('#' + id); if (x && v && !x.dataset.touched) x.value = v; });
+  if (known) { [['d-addr', known.address], ['d-city', known.city]].forEach(([id, v]) => { const x = $('#' + id); if (x && !x.value && v) x.value = v; }); toast(`Client connu : ${known.client || p.phone}`); }
   if (p.when) { const w = $(`input[name="d-when"][value="${p.when}"]`) || $(`input[name="d-when"][value="${/^demain/.test(p.when) ? 'demain' : 'soir'}"]`); if (w) w.checked = true; }
   if (p.note) { const n = $('#d-note'); if (n && !n.value) n.value = p.note; }
   const gs = p.type ? { name: p.type } : guessService(val('d-paste')), ty = $('#d-type');
   if (gs && ty && !ty.dataset.touched) ty.value = gs.name;
   const q = $('#d-qty'); if (q && !q.dataset.touched) { q.value = String(p.qty); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(p.qty, val('d-type'), Number(val('d-j2')) || 0)); }
-  if (val('d-addr') && val('d-addr') + '|' + val('d-city') !== before) { if (PLACE.d) PLACE.d.geo = null; if (p.meet && PLACE.d) { PLACE.d.meet = true; const m = $('input[name="d-meet"][value="meet"]'); if (m) m.checked = true; } clearTimeout(demFill.t); demFill.t = setTimeout(() => placeFind('d', true), 700); }
+  if (val('d-addr') && val('d-addr') + '|' + val('d-city') !== before) {
+    if (PLACE.d) PLACE.d.geo = null;
+    if (p.meet && PLACE.d) {
+      PLACE.d.meet = true; const m = $('input[name="d-meet"][value="meet"]'); if (m) m.checked = true;
+      const mt = $('#d-meettxt'); if (p.meetTxt && mt && !mt.value.trim()) { mt.value = p.meetTxt; PLACE.d.meetTxt = p.meetTxt; }
+      placeShow('d');
+    }
+    clearTimeout(demFill.t); demFill.t = setTimeout(() => placeFind('d', true), 700);
+  }
 }
 async function demSave(a) {
   clearErrs();
@@ -5188,7 +5335,7 @@ function openTourCfg() {
     <div class="field"><label for="t-serv">Tes prestations et prix (une par ligne, « Nom : prix »)</label><textarea id="t-serv" class="inp" rows="5">${esc(c.services || '')}</textarea><small class="hint">Leurs prix sont repris dans les réponses aux nouveaux clients et dans la liste « Prestation » des demandes.</small></div>
     <div class="fs"><p class="fs-t">Messages aux clients</p>
       <div class="field"><span class="lbl">Quand tu touches un bouton de message</span>${radios('t-send', [['sms', 'Copier + ouvrir les SMS'], ['copy', 'Copier seulement']], c.send === 'copy' ? 'copy' : 'sms', 'opts seg2')}</div>
-      <label class="sw"><span class="sw-t"><b>Captures : garder seulement le client</b><small>Ignore les bulles de droite (tes propres messages) quand une capture est lue</small></span><input type="checkbox" id="t-ocrleft" role="switch" ${c.ocrLeft !== false ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label>
+      <label class="sw"><span class="sw-t"><b>Captures : garder seulement le client</b><small>Quand une capture est lue : ignore tes bulles (colorées, à droite) et les textes de l’appli</small></span><input type="checkbox" id="t-ocrleft" role="switch" ${c.ocrLeft !== false ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label>
       <div class="field"><label for="t-msgk">Modifier un message</label><span class="selw" style="display:block"><select id="t-msgk" class="inp">${Object.keys(MSG_DEF).map((k) => `<option value="${k}">${esc(MSG_NAMES[k])}</option>`).join('')}</select></span></div>
       <div class="field"><textarea id="t-msg" class="inp" rows="5" data-k="confirm">${esc(((c.msgs || {}).confirm || '').trim() || MSG_DEF.confirm)}</textarea>
         <small class="hint">Les mots entre accolades se remplissent seuls : {salut} {prenom} {objet} {Objet} {la} {est} {reparee} {prete} {lieu} (« devant chez toi » ou le lieu de RDV) {quand} (« ce soir »…) {plage} {creneau} (heure précise) {prix} {garantie} {repare} (« Le port HDMI de ta PS5 est réparé ✅ »…) {suivi} (« Plus aucun drift sur ta manette ? »…) {reste} {date} (reste à payer : « 20 € », « le 2 déc. »). Change de message dans la liste : celui que tu viens de modifier est gardé.</small>
@@ -7188,7 +7335,7 @@ async function init() {
 }
 
 // Accès réservé aux tests locaux (jamais actif sur le site en ligne)
-if (location.hostname === 'localhost') window.__app = { S, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound };
+if (location.hostname === 'localhost') window.__app = { S, ocrImages, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound };
 init();
 })();
 </script>
