@@ -276,7 +276,7 @@ textarea.ad-t{min-height:0;font-weight:700} textarea.ad-d{min-height:300px;font-
 .stop{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;display:grid;gap:8px}
 .stop.pk{border-left:5px solid var(--warn)} .stop.rt{border-left:5px solid var(--good)}
 .stop.fx{box-shadow:inset 0 0 0 2px var(--accent-soft)} .st-fix{background:var(--accent-soft);color:var(--accent)}
-.stop-w{margin:0;font-size:13px;font-weight:700;color:var(--bad);line-height:1.4} .stop-loan{margin:0;font-size:13px;font-weight:700;color:var(--accent);line-height:1.4} .loan-chip{margin-top:4px;height:28px;padding:0 10px;font-size:12px;max-width:100%} .stop-i{margin:0;font-size:12.5px;color:var(--ink-2)}
+.stop-w{margin:0;font-size:13px;font-weight:700;color:var(--bad);line-height:1.4} .tour-loan{margin:0;font-size:13px;font-weight:700;color:var(--accent);line-height:1.4} .stop-loan{margin:0;font-size:13px;font-weight:700;color:var(--accent);line-height:1.4} .loan-chip{margin-top:4px;height:28px;padding:0 10px;font-size:12px;max-width:100%} .stop-i{margin:0;font-size:12.5px;color:var(--ink-2)}
 .slow-card{border:2px solid var(--bad);background:var(--bad-soft)} .slow-card h2{color:var(--bad)} .slow-r{display:grid;gap:6px;padding:10px 0 4px;border-top:1px solid var(--line)} .slow-r:first-of-type{border-top:0} .slow-d{color:var(--bad);font-weight:800}
 .strip.slow{background:var(--bad-soft);border:2px solid var(--bad);color:var(--bad);margin:0 0 14px;font-size:14px} .strip.slow b{color:var(--bad)}
 .strip.due{background:var(--warn-soft);border:2px solid var(--warn);color:var(--ink);margin:0 0 14px;font-size:14px}
@@ -817,7 +817,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '77f90078df8a';
+const APP_VERSION = '4eaa950de571';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -2758,7 +2758,7 @@ function reparoHtml() {
   const types = by((r) => lbl.get(norm(r.type || '?'))).sort((a, b) => b[1].net - a[1].net);
   const months = by((r) => repPaidOn(r).slice(0, 7)).sort((a, b) => b[0].localeCompare(a[0]));
   const table = (rows, first, lab) => `<div class="tbl-wrap"><table><thead><tr><th>${first}</th><th>Nb</th><th>Encaissé</th><th>Gain</th></tr></thead><tbody>${rows.map(([k, x]) => `<tr><td>${esc(lab(k))}</td><td>${x.n}</td><td>${eur(x.ca)}</td><td><b class="${x.net < 0 ? 'neg' : 'pos'}">${eurS(x.net)}</b></td></tr>`).join('')}</tbody></table></div>`;
-  const steps = (r) => [r.sp ? [`✅ fait sur place ${dShort(r.date)}`, repPaid(r) && isDate(r.paidDate) ? `payé${r.paidDate === r.date ? '' : ' ' + dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' · ') : [isDate(r.gotDate) ? `récupéré ${dShort(r.gotDate)}` : '', repDone(r) && isDate(r.date) ? `${r.result === 'ko' ? 'échec' : 'réparé'} ${dShort(r.date)}` : '', r.returned !== false && isDate(r.returnDate) ? `rendu ${dShort(r.returnDate)}` : '', repPaid(r) && isDate(r.paidDate) ? `payé ${dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' → '), restOwed(r) ? `💶 reste ${eur(restOwed(r))} à payer${isDate(r.restBy) ? ` pour le ${dShort(r.restBy)}` : ''}` : repRest(r) ? `💶 reste ${eur(repRest(r))} payé ${dShort(r.restPaid)}${repPayHow(r, true)}` : '', r.loan ? '🎮 a ta manette de prêt' : '', r.fu === 'sent' ? `💬 suivi envoyé${isDate(r.fuDate) ? ' ' + dShort(r.fuDate) : ''}` : r.fu === 'skip' ? '💬 sans message de suivi' : fuWait(r) ? '💬 à contacter' : ''].filter(Boolean).join(' · ');
+  const steps = (r) => [r.sp ? [`✅ fait sur place ${dShort(r.date)}`, repPaid(r) && isDate(r.paidDate) ? `payé${r.paidDate === r.date ? '' : ' ' + dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' · ') : [isDate(r.gotDate) ? `récupéré ${dShort(r.gotDate)}` : '', repDone(r) && isDate(r.date) ? `${r.result === 'ko' ? 'échec' : 'réparé'} ${dShort(r.date)}` : '', r.returned !== false && isDate(r.returnDate) ? `rendu ${dShort(r.returnDate)}` : '', repPaid(r) && isDate(r.paidDate) ? `payé ${dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' → '), restOwed(r) ? `💶 reste ${eur(restOwed(r))} à payer${isDate(r.restBy) ? ` pour le ${dShort(r.restBy)}` : ''}` : repRest(r) ? `💶 reste ${eur(repRest(r))} payé ${dShort(r.restPaid)}${repPayHow(r, true)}` : '', r.loan ? '🎮 a ta manette de prêt' : r.loanAsk && r.picked === false ? '🎮 veut une manette de prêt' : '', r.fu === 'sent' ? `💬 suivi envoyé${isDate(r.fuDate) ? ' ' + dShort(r.fuDate) : ''}` : r.fu === 'skip' ? '💬 sans message de suivi' : fuWait(r) ? '💬 à contacter' : ''].filter(Boolean).join(' · ');
   const row = (r) => { const st = repStage(r); return `<div class="cl rp">
       <span class="d">${dShort(r.date || r.gotDate)}</span>
       <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${steps(r) ? steps(r) + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.client ? ' · ' + esc(r.client) : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
@@ -3340,7 +3340,7 @@ function openAd(id, focus) {
 function adCount() { const el = $('#ad-tn'), t = $('#ad-title'); if (el && t) el.textContent = `(${t.value.length} caractères)`; }
 
 /* ---------- Tournée : demandes clients, ordre de passage (semaine : boucle Crolles → Crolles ; week-end : Saint-Égrève → Crolles), messages prêts ---------- */
-const TOUR_DEF = { from: 'Saint-Égrève', to: 'Crolles', start: '19:45', end: '21:00', wdFrom: 'Crolles', wdTo: 'Crolles', wdStart: '18:00', wdEnd: '21:00', wd2: true, midStart: '12:00', midEnd: '14:00', apStart: '15:00', apEnd: '17:00', send: 'sms', ocrLeft: true, msgs: {}, stop: 7, autoLate: true, formUrl: '', ntfy: '', fuelL100: 6, fuelPx: '', slowDays: 2, pj2: 40,
+const TOUR_DEF = { from: 'Saint-Égrève', to: 'Crolles', start: '19:45', end: '21:00', wdFrom: 'Crolles', wdTo: 'Crolles', wdStart: '18:00', wdEnd: '21:00', wd2: true, midStart: '12:00', midEnd: '14:00', apStart: '15:00', apEnd: '17:00', send: 'sms', ocrLeft: true, msgs: {}, stop: 7, loans: 1, autoLate: true, formUrl: '', ntfy: '', fuelL100: 6, fuelPx: '', slowDays: 2, pj2: 40,
   services: 'Joystick drift (manette PS5) : 25 € la manette\nJoystick drift (manette Xbox) : 25 € (mêmes tarifs que PS5)\nJoysticks à effet Hall (plus jamais de drift) : 45 € la manette\nManette PS5 : 25 € (bouton, gâchette, port de charge, batterie : à partir de 20 €)\nPS5 nettoyage simple : 40 € (poussière, ventilateur)\nPS5 nettoyage liquide métal : 80 € (surchauffe, bruit, nettoyage complet)\nHDMI PS5 : 75 € (port HDMI remplacé)\nTéléphone (batterie, écran, vitre arrière) : sur devis\nDiagnostic : gratuit si tu répares, 15 € sinon', p1: 25, p2: 50, delai: '24-48 h', garantie: '30 jours' };
 // Ancien tarif dégressif (20 € la manette à partir de la 3e) : retiré même d'une liste de prix enregistrée avant
 const OLD_DRIFT = ' (50 € les deux, 20 € la manette à partir de la 3e)';
@@ -3427,7 +3427,8 @@ function findCity(text) {
 // Mots qui ne sont jamais un prénom (« c'est bon », « Parfait nickel », « Azy »…)
 const NOT_NAME = new Set(('bon bien ok oui non ouais possible parfait top carre note cool nickel good super vrai ca moi toi mon ma mes le la les un une pour sur quand quoi combien normal juste mieux fait pas plus tout rien ici demain ce cette merci daccord dacc regle clair chaud grave vraiment urgent quel quelle encore toujours deja comme aussi '
   + 'frero frerot frere bro salut bonjour bonsoir slt hello coucou yo wesh cc hey azy vazi vas vasy vzy aller allez dispo libre en de du des et ou si je tu il elle on nous vous pareil exact exactement mais donc car avec sans chez bah ben bref genre trop tres ah oh euh hmm stp svp mdr ptdr lol jsp jpp ouai voila voici ici la-bas').split(' '));
-const okName = (w) => !!w && w.length >= 2 && !NOT_NAME.has(norm(w).replace(/[^a-z-]/g, '')) && !CITIES.some((c) => normC(c) === normC(w));
+// Un mot de rue (« Hameau des Ayes », « Résidence… ») n'est pas un prénom
+const okName = (w) => !!w && w.length >= 2 && !NOT_NAME.has(norm(w).replace(/[^a-z-]/g, '')) && !CITIES.some((c) => normC(c) === normC(w)) && !new RegExp(`^(${ST_W}|lieu-dit|lieudit|bat|bât|bâtiment|batiment)$`, 'i').test(w);
 // Codes postaux qui ne désignent qu'une commune du coin
 const CP_CITY = { 38000: 'Grenoble', 38100: 'Grenoble', 38130: 'Échirolles', 38400: 'Saint-Martin-d’Hères', 38240: 'Meylan', 38920: 'Crolles', 38600: 'Fontaine', 38170: 'Seyssinet-Pariset', 38180: 'Seyssins', 38640: 'Claix' };
 // Rue écrite par le client : « 12 bis rue des Alpes », « allée des Lilas au 4 », « 13 avenues du Général 38130 »…
@@ -3484,7 +3485,21 @@ function parseDemande(txt, o = {}) {
     if (!best.s.num && /(à|a) c[ôo]t[ée]|devant|en face|pr[èe]s d|au coin|\bbar\b|parking|arr[êe]t/i.test(best.l + ' ' + lines.join(' '))) {
       r.meet = true; r.meetTxt = best.l.replace(/^(c['’]est|je suis|on se voit|rdv|rendez-vous)\s*:?\s*/i, '').replace(/[.!?\s]+$/, '');
     }
-  } else { const al = lines.find((l) => /\b38\d{3}\b/.test(l)); if (al) r.address = al.replace(ph ? ph[0] : '', '').replace(/\b38\d{3}\b.*$/, '').replace(/^(j['’]habite|je suis|j['’]suis|c['’]est)\s+((au|à|a)\s+)?/i, '').replace(/[,\s]+$/, '').trim(); }
+  } else {
+    const al = lines.find((l) => /\b38\d{3}\b/.test(l));
+    if (al) {
+      // Tout le message sur une ligne : la dernière phrase avant le code postal, à partir du dernier morceau qui commence par un numéro
+      // (« …tu peux me prêter une manette ? 5 rue X » → « 5 rue X » ; « 12 Le Village, bâtiment B » reste entier)
+      const sen = al.replace(ph ? ph[0] : '', '').replace(/\b38\d{3}\b.*$/, '').split(/[?!]+/).map((x) => x.trim()).filter(Boolean).pop() || '';
+      let sg = sen.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean);
+      const n0 = sg.map((x) => /^\d{1,4}\b/.test(x)).lastIndexOf(true);
+      // Ce qui est avant le numéro n'est coupé que si c'est du bavardage (« Bâtiment B, 12 Le Village » reste entier)
+      const chat = /\b(je|j['’]|tu|t['’]|manettes?|salut|bonjour|bonsoir|coucou|peux|merci|stp|svp|c['’]est|ma|mon)\b/i;
+      if (n0 > 0) { if (sg.slice(0, n0).some((x) => chat.test(x))) sg = sg.slice(n0); } else if (n0 < 0) while (sg.length > 1 && /^(salut|bonjour|bonsoir|coucou|slt|cc|hello|wesh|yo)\b/i.test(sg[0])) sg.shift();
+      const a = sg.join(', ');
+      r.address = a.replace(/^(j['’]habite|je suis|j['’]suis|c['’]est)\s+((au|à|a)\s+)?/i, '').trim();
+    }
+  }
   // Pas d'adresse mais un lieu (« devant la mosquée de SMH », « arrêt de tram… ») : c'est un rendez-vous
   if (!r.address) {
     const PL = /(mosqu[ée]e|gare\b|tram|arr[êe]t|lyc[ée]e|coll[èe]ge|[ée]cole|\bfac\b|universit|campus|centre commercial|carrefour|auchan|leclerc|intermarch|lidl|casino|parking|[ée]glise|mairie|stade|piscine|mcdo|mcdonald|burger king|kfc|grand.?place|h[ôo]pital|\bchu\b|pharmacie|boulangerie|station|caserne|parc\b|résidence|residence|bâtiment|batiment)/i;
@@ -3495,6 +3510,7 @@ function parseDemande(txt, o = {}) {
   const pc = txt.match(/\b(38\d{3}|73\d{3})\b[ \t]*([A-Za-zÀ-ÿ’' -]{3,40})?/);
   // La commune écrite passe avant le code postal (un code peut couvrir plusieurs communes : seuls les codes d'une seule commune sont traduits)
   r.city = findCity(pc && pc[2] ? pc[2] : '') || findCity(txt) || (pc && CP_CITY[pc[1]]) || (pc && pc[2] && pc[2].trim().length >= 3 ? pc[2].trim() : pc ? pc[1] : '');
+  if (/manettes? de pr[eê]t|pr[eê]te?r?[- ]?(moi|me)? une manette/i.test(txt)) r.loanAsk = true;
   const q = txt.match(/(\d+)\s*manettes?/i) || (/\bdeux\s+manettes?\b/i.test(txt) ? [0, 2] : /\btrois\s+manettes?\b/i.test(txt) ? [0, 3] : null);
   if (q) r.qty = Math.max(1, Math.min(10, +q[1]));
   // Prénom : seulement quand le client le dit (« je m'appelle Yanis », « c'est Yanis »)
@@ -3696,8 +3712,10 @@ const gpsPos = (maxAge = 60000) => new Promise((ok) => {
 // Les autres clients ne sont jamais vus avant le début de la tournée annoncée.
 function planRound(G, o) {
   const sim = (dep) => {
-    let t = dep, prev = null, drive = 0, wait = 0, late = 0, over = 0;
+    let t = dep, prev = null, drive = 0, wait = 0, late = 0, over = 0, free = o.loan0 == null ? Infinity : o.loan0, lmiss = 0;
     const at = G.map((g) => {
+      // Manette de prêt : reprise chez un client à qui tu rends sa manette, donnée à celui qui en veut une
+      free += g.lIn || 0; const lm = Math.max(0, (g.lOut || 0) - free); free = Math.max(0, free - (g.lOut || 0)); lmiss += lm;
       const d = o.drive(prev, g.k); drive += d; t += d;
       let w = 0, l = 0;
       if (g.fix != null) { if (t < g.fix) w = g.fix - t; else l = t - g.fix; } else if (t < o.t0) w = o.t0 - t;
@@ -3706,7 +3724,7 @@ function planRound(G, o) {
       const a = { arr: t, wait: w, late: l, drv: d, prev }; t += o.stop; prev = g.k; return a;
     });
     const back = G.length ? o.drive(prev, null) : 0;
-    return { dep, at, drive: drive + back, wait, late, over, end: t + back };
+    return { dep, at, drive: drive + back, wait, late, over, end: t + back, lmiss };
   };
   let dep = o.t0;
   const j = G.findIndex((g) => g.fix != null);
@@ -3719,7 +3737,8 @@ function planRound(G, o) {
   const byNow = o.now != null && dep < o.now;
   const res = sim(byNow ? o.now : dep); res.byNow = byNow;
   // Ce qui compte : le moins de route (essence), puis le moins d'attente ; un RDV manqué compte énormément
-  res.cost = res.drive + 0.5 * res.wait + 60 * res.late + 0.5 * res.over;
+  // Arriver chez un client qui veut une manette de prêt sans en avoir une : un aller-retour de plus, à éviter presque à tout prix
+  res.cost = res.drive + 0.5 * res.wait + 60 * res.late + 0.5 * res.over + 120 * (res.lmiss || 0);
   return res;
 }
 function tourStops(D, slot) {
@@ -3747,6 +3766,8 @@ function tourStops(D, slot) {
     s.key = f != null ? `${l}@${f}` : l; s.at = f ?? null;
     if (!byK[s.key]) { byK[s.key] = { k: s.key, fix: s.at, items: [], geo: null }; groups.push(byK[s.key]); }
     const g = byK[s.key]; g.items.push(s); if (!g.geo && s.r.geo && s.r.geo.lat) g.geo = s.r.geo;
+    if (s.kind === 'ret' && s.r.loan) g.lIn = (g.lIn || 0) + 1;
+    if (s.kind === 'pick' && s.r.loanAsk && !s.r.loan) g.lOut = (g.lOut || 0) + 1;
   });
   // Temps de route : ceux du dernier calcul « Optimiser » (un lieu inconnu compte comme un arrêt de plus) ; sans calcul, un temps fixe par arrêt.
   // Tournée en cours : on part du dernier arrêt fait, à l'heure où tu l'as fait.
@@ -3764,7 +3785,7 @@ function tourStops(D, slot) {
   const legOk = (a, b) => known && (a != null || fromOk) && (a == null || ix[a] != null) && ix[b] != null && onMap(a) && onMap(b);
   const go = lv ? null : goOf(K);
   // Tournée en cours : les clients peuvent être vus dès que tu es parti, même avant l'heure prévue de la tournée
-  const P = { t0: lv ? Math.min(toMin(c.start), lv.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive, hard: !!c.weekend, dep0: lv ? lv.t : go, now: D === today() && !lv ? nowMin() : null };
+  const P = { t0: lv ? Math.min(toMin(c.start), lv.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive, hard: !!c.weekend, dep0: lv ? lv.t : go, now: D === today() && !lv ? nowMin() : null, loan0: loanFree() };
   // RDV pas encore placé (nouveau, ou heure changée) : mis à l'endroit où il tient le mieux, en attendant « Optimiser »
   const placed = (g) => g.items.some((s) => ord.includes(s.r.id));
   const loose = groups.filter((g) => g.fix != null && !placed(g)).sort((a, b) => a.fix - b.fix);
@@ -3800,6 +3821,20 @@ function tourStops(D, slot) {
       s.n = g.n; s.from = g.arr; s.to = g.arr + 20; s.late = g.late; s.wait = g.wait;
       const v = sent[`${K}:${s.r.id}:${s.kind}`], ann = v && typeof v === 'object' && v.p != null ? v : s.own != null ? { p: s.own + 5, a: `à ${hm(s.own)}` } : { p: endM, a: pl };
       s.sent = !!v; s.ann = ann.a; s.lateBy = D === today() ? Math.max(0, s.from - ann.p) : 0;
+    });
+  });
+  // Manettes de prêt dans l'ordre affiché : d'où vient celle de chaque client qui en veut une (de chez toi, ou reprise à un arrêt d'avant)
+  const lq = Array.from({ length: P.loan0 }, () => null), given = [];
+  const retLoan = (h) => h.items.find((x) => x.kind === 'ret' && x.r.loan);
+  groups.forEach((g) => {
+    g.items.forEach((s) => { if (s.kind === 'ret' && s.r.loan) lq.push({ n: g.n, who: s.r.client || 'un client', s }); });
+    g.items.forEach((s) => {
+      if (s.kind !== 'pick' || !s.r.loanAsk || s.r.loan) return;
+      const who = s.r.client || 'un client';
+      if (lq.length) { s.loanFrom = lq.shift() || 'home'; if (s.loanFrom.s) s.loanFrom.s.loanFor = { n: g.n, who }; given.push(who); return; }
+      // Pas de manette libre à ce moment-là : reprise plus loin dans la tournée, déjà donnée à un client d'avant, ou ailleurs
+      const h = groups.find((x) => x.n > g.n && retLoan(x));
+      s.loanMiss = true; s.loanLater = h ? { n: h.n, who: retLoan(h).r.client || 'ce client' } : null; s.loanGone = [...new Set(given)];
     });
   });
   const out = groups.flatMap((g) => g.items);
@@ -4034,7 +4069,7 @@ async function optimizeRound1(auto, tried, quiet) {
     if (fx.found.length) return optimizeRound1(auto, [...tried, ...todo], quiet);
   }
   const geoG = G.filter((g) => g.geo), fixNoGeo = G.filter((g) => !g.geo && g.fix != null), freeNoGeo = G.filter((g) => !g.geo && g.fix == null);
-  const fixed = G.some((g) => g.fix != null);
+  const fixed = G.some((g) => g.fix != null), loanTight = G.reduce((n, g) => n + (g.lOut || 0), 0) > loanFree();
   if (!geoG.length) { if (!auto) toast('Vérifie le lieu des clients (bouton « Trouver ce lieu ») pour optimiser', 'bad'); return; }
   if (!auto) toast('Calcul du meilleur trajet…');
   // Départ : le dernier arrêt fait (ou ta position) si la tournée est en cours, sinon le point de départ des réglages
@@ -4048,9 +4083,10 @@ async function optimizeRound1(auto, tried, quiet) {
   const mat = Array.from({ length: N + 2 }, (_, i) => Array.from({ length: N + 2 }, (_, j) => { if (i === j) return 0; const a = pm(i), b = pm(j); return a < 0 || b < 0 ? EST_DRIVE : Math.round(m[a][b] / 6) / 10; }));
   const keys = L.map((g) => g.k), ix = {}; keys.forEach((k, i) => { ix[k] = i + 1; });
   const go = live ? null : goOf(K);
-  const P = { t0: live ? Math.min(toMin(c.start), live.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive: (a, b) => mat[a == null ? 0 : ix[a]][b == null ? N + 1 : ix[b]], hard: !!c.weekend, dep0: live ? live.t : go, now: D === today() && !live ? nowMin() : null };
+  const P = { t0: live ? Math.min(toMin(c.start), live.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive: (a, b) => mat[a == null ? 0 : ix[a]][b == null ? N + 1 : ix[b]], hard: !!c.weekend, dep0: live ? live.t : go, now: D === today() && !live ? nowMin() : null, loan0: loanFree() };
   // Sans heure fixe : le moins de route possible. Avec : les RDV tenus, puis le moins de route et d'attente.
-  const order = fixed ? bestOrderTW(ng + fixNoGeo.length, (o) => planRound([...o.map((i) => L[i]), ...freeNoGeo], P).cost) : bestOrder(m, ng).map((i) => i - 1);
+  // Manette de prêt à reprendre chez un client avant d'en donner une : cet ordre-là compte aussi.
+  const order = fixed || loanTight ? bestOrderTW(ng + fixNoGeo.length, (o) => planRound([...o.map((i) => L[i]), ...freeNoGeo], P).cost) : bestOrder(m, ng).map((i) => i - 1);
   const seqG = [...order.map((i) => L[i]), ...freeNoGeo];
   const plan = planRound(seqG, P);
   const OR = LS.get('tourOrd', {}), OT = LS.get('tourOpt', {});
@@ -4636,10 +4672,18 @@ function sendMsg(text, phone, pre) {
 /* ---------- Manette de prêt : à qui tu l'as prêtée ---------- */
 // « loan » sur la prestation : le client a ta manette de prêt (« loanDate » : depuis quand). Effacé quand tu touches « Rendu ».
 const loanOut = () => S.repairs.filter((r) => r.loan).sort((x, y) => (x.loanDate || '').localeCompare(y.loanDate || ''));
+// « loanAsk » : le client veut une manette de prêt quand tu récupères la sienne (devient « loan » au « Récupéré »)
+const loanTotal = () => { const n = parseInt(tourCfg().loans, 10); return isNaN(n) ? TOUR_DEF.loans : Math.max(0, n); };
+const loanFree = () => Math.max(0, loanTotal() - loanOut().length);
+const loanAsks = () => S.repairs.filter((r) => r.loanAsk && r.picked === false);
+const andList = (a) => (a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} et ${a[a.length - 1]}`);
+// Où sont tes manettes de prêt quand il n'en reste plus chez toi
+const loanWhere = () => { const w = [...new Set(loanOut().map((r) => r.client || 'un client'))]; return !loanTotal() ? 'tu n’as pas de manette de prêt (Réglages)' : w.length ? `${loanTotal() > 1 ? 'elles sont' : 'elle est'} chez ${andList(w)}` : 'tu n’en as plus de libre'; };
 const loanChip = (r, cls = '') => `<button class="chip ${cls}" data-act="rep-loan" data-id="${esc(r.id)}" aria-pressed="${!!r.loan}">${r.loan ? '☑' : '☐'} 🎮 Manette de prêt${cls ? '' : ' donnée'}</button>`;
 function loanCard() {
-  const L = loanOut(); if (!L.length) return '';
-  return `<section class="card"><div class="card-h"><h2 class="sec">🎮 Manette${L.length > 1 ? 's' : ''} de prêt</h2><span class="muted" style="font-size:12.5px">${L.length > 1 ? `${L.length} prêtées` : 'prêtée'}</span></div>
+  const L = loanOut(), A = loanAsks(); if (!L.length && !A.length) return '';
+  return `<section class="card"><div class="card-h"><h2 class="sec">🎮 Manette${L.length > 1 ? 's' : ''} de prêt</h2><span class="muted" style="font-size:12.5px">${[L.length ? (L.length > 1 ? `${L.length} prêtées` : 'prêtée') : '', `${loanFree()} chez toi`].filter(Boolean).join(' · ')}</span></div>
+    ${A.map((r) => `<div class="cl rp"><span class="d">⏳</span><span class="t"><b>${esc(r.client || 'Un client')}</b> en veut une<small>${esc([r.city, isDate(r.planDate) ? `récupération ${momentTxt(r.planDate, effSlot(r, r.planDate) || r.planSlot || 'soir')}` : ''].filter(Boolean).join(' · '))}</small></span><span class="a"><button class="btn sm" data-act="rep-loanask" data-id="${esc(r.id)}">Plus besoin</button></span></div>`).join('')}
     ${L.map((r) => `<div class="cl rp"><span class="d">${isDate(r.loanDate) ? dShort(r.loanDate) : ''}</span><span class="t">Chez <b>${esc(r.client || 'un client')}</b>${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}<small>${esc([r.city, repStage(r).t].filter(Boolean).join(' · '))}</small></span><span class="a"><button class="btn sm" data-act="rep-loan" data-id="${esc(r.id)}">Rendue</button>${smsBtn(r, 'chip loan-chip', '💬 SMS')}</span></div>`).join('')}
 </section>`;
 }
@@ -5099,7 +5143,9 @@ function renderTournee() {
       <div class="stop-m"><b>${esc(r.client || 'Client')}</b>${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}<br>
         ${adr ? `<a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener">${r.geo ? '📍 ' : ''}${esc(adr)}</a>${r.meet ? ` <small class="muted">· RDV : ${esc(lieuTxt(r))}</small>` : ''}${r.geo ? '' : ` <button class="chip warn" data-act="geo-fix" data-id="${esc(r.id)}">📍 Trouver ce lieu</button>`}` : '<span class="neg">Adresse manquante : touche Modifier</span>'}${cityRank(r.city) === 50 && r.city ? ' <small class="muted">(commune hors trajet : placée à la fin)</small>' : ''}
         <small class="muted"> · ${esc(r.type)}${r.note ? ' · ' + esc(r.note) : ''}</small></div>
-      ${!pick && r.loan ? '<p class="stop-loan">🎮 Il a ta manette de prêt : reprends-la en lui rendant la sienne.</p>' : ''}
+      ${!pick && r.loan ? `<p class="stop-loan">🎮 Il a ta manette de prêt : reprends-la en lui rendant la sienne${s.loanFor ? ` (pour ${esc(s.loanFor.who)}, arrêt ${s.loanFor.n})` : ''}.</p>` : ''}
+      ${pick && r.loanAsk && !r.loan ? (s.loanMiss ? `<p class="stop-w">⚠ 🎮 Il veut une manette de prêt, mais ${s.loanLater ? `elle sera encore chez ${esc(s.loanLater.who)} (arrêt ${s.loanLater.n}) : passe chez ${esc(s.loanLater.who)} avant lui, ou préviens-le.` : s.loanGone.length ? `${s.loanGone.length > 1 || loanTotal() > 1 ? 'elles seront' : 'elle sera'} déjà chez ${esc(andList(s.loanGone))} : préviens-le.` : `${esc(loanWhere())} : préviens-le.`}</p>`
+        : `<p class="stop-loan">🎮 Il veut ta manette de prêt : donne-la en récupérant la sienne${s.loanFrom && s.loanFrom.n ? ` (reprise chez ${esc(s.loanFrom.who)}, arrêt ${s.loanFrom.n})` : ''}.</p>`) : ''}
       ${r._tmp ? `<p class="stop-i tmp-l">📍 <b>Adresse juste pour ce passage.</b> Son adresse habituelle revient après « ${pick ? 'Récupéré' : 'Rendu'} ».</p>` : ''}
       <div class="stop-mv">${loanChip(r)} ${j2Chip(r)} <button class="chip" data-act="tmp-open" data-id="${esc(r.id)}" aria-pressed="${!!r._tmp}">📍 ${r._tmp ? 'Adresse du passage' : 'Autre adresse pour ce passage'}</button></div>
       <div class="stop-a">
@@ -5128,6 +5174,9 @@ function renderTournee() {
     ${twoRounds(D) ? `<div class="stabs" role="tablist" style="grid-template-columns:repeat(3,1fr)">${slotsOf(D).map((v) => { const st = tourStops(D, v), n = st.length ? st[st.length - 1].n : 0; return `<button role="tab" data-act="tour-slot" data-v="${v}" aria-selected="${slot === v}">${SLOT_NAMES[v]}${n ? ` · ${n}` : ''}</button>`; }).join('')}</div>` : ''}
     <section class="card tour-sum">
       ${stops.length ? `<div class="tour-line"><b>${c.weekend ? 'Week-end' : 'Semaine'}${twoRounds(D) ? ' · ' + SLOT_NAMES[slot].toLowerCase() : ''} · ${plural(nStops, 'arrêt')}</b><span>${pickN} à récupérer · ${retN} à rendre${cash ? ` · ${eur(cash)} à encaisser` : ''}</span><span>${lv ? `📍 parti de ${esc(lv.label || 'ton dernier arrêt')} à ${hm(lv.t)}` : `départ ${esc(fromLabel(K, c))} ${hm(stops.dep)}`} → ${esc(c.to)} vers ${hm(stops.end)}</span></div>
+      ${(() => { const W = stops.filter((s) => s.kind === 'pick' && s.r.loanAsk && !s.r.loan), H = W.filter((s) => s.loanFrom === 'home'), M = W.filter((s) => s.loanMiss), nm = (L) => andList([...new Set(L.map((s) => s.r.client || 'un client'))]);
+        return (H.length && !lv ? `<p class="tour-loan">🎮 Avant de partir : prends ${H.length > 1 ? `${H.length} manettes de prêt` : 'ta manette de prêt'} (pour ${esc(nm(H))}).</p>` : '')
+          + (M.length ? `<p class="stop-w">⚠ 🎮 Pas de manette de prêt pour ${esc(nm(M))} : regarde ${M.length > 1 ? 'leurs arrêts' : 'son arrêt'}.</p>` : ''); })()}
       ${lv ? '' : `<div class="tour-dep"><label for="t-dep">🕒 Je pars à</label><input id="t-dep" class="inp" type="time" step="300" value="${hhmm(stops.dep)}">${(() => { const f0 = stops.groups.find((g) => g.fix != null);
         return stops.byNow ? '<small>au plus tôt : il est déjà cette heure-là</small>' : stops.go != null ? '<small>ton heure</small>' : f0 && stops.dep !== toMin(c.start) ? `<small>calé sur le RDV de ${hm(f0.fix)}</small>` : '<small>heure prévue</small>'; })()}${stops.go != null ? '<button class="chip" data-act="tour-go-reset">Remettre l’heure prévue</button>' : ''}</div>
       <div class="tour-dep"><span>📍 Je pars de</span><button class="chip" data-act="tour-from">${esc(fromLabel(K, c))} ✎</button>${fromOf(K) ? `<small>pour cette tournée seulement</small><button class="chip" data-act="tour-from-reset">Remettre ${esc(c.from)}</button>` : ''}</div>`}
@@ -5177,6 +5226,7 @@ function openDemande() {
     ${placeBox('d')}
     <div class="row2"><div class="field"><label for="d-type">Prestation</label><input id="d-type" class="inp" list="dl-rep2" autocomplete="off" value="${esc(last)}"><datalist id="dl-rep2">${[...new Set([...sv.map((s) => s.name), ...T.keys()])].map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>${moneyF('d-total', 'Prix total', tourPrice(1))}</div>
     <div class="field" id="d-j2-f" ${isDriftType(last) ? '' : 'hidden'}><label for="d-j2">Les 2 joysticks à changer sur</label><span class="selw" style="display:block"><select id="d-j2" class="inp">${j2Opts(6, 0)}</select></span><small class="hint">${eur(j2Price())} la manette où les 2 joysticks driftent (au lieu de ${eur(num(tourCfg().p1))}).</small></div>
+    <label class="sw"><span class="sw-t"><b>🎮 Il veut une manette de prêt</b><small id="d-loanh">${esc(loanHint())}</small></span><input type="checkbox" id="d-loan" role="switch"><span class="sw-ui" aria-hidden="true"></span></label>
     <div class="field"><span class="lbl">Passage</span>${radios('d-when', whenOpts(), whenOpts()[0][0], whenOpts().length > 4 ? 'opts seg3' : 'opts seg2')}</div>
     <div class="field"><label for="d-fix">Heure fixe <span class="opt-l">(facultatif)</span></label><input id="d-fix" class="inp" type="time" step="300">${errSlot('d-fix')}<small class="hint" id="d-fixinfo">${FIX_HINT}</small></div>
     ${textF('d-note', 'Note <span class="opt-l">(facultatif)</span>', '', 'ex. urgent, manette blanche, mineur : n° parent')}
@@ -5184,6 +5234,8 @@ function openDemande() {
     foot: `<button class="btn" data-act="dem-save">Ajouter</button><button class="btn primary grow" data-act="dem-save" data-send="1">Ajouter et envoyer</button>` });
   placeShow('d');
 }
+// Sous la case « manette de prêt » : en reste-t-il une chez toi ?
+const loanHint = () => { const f = loanFree(); return f ? `Tu en as ${f > 1 ? f : 'une'} chez toi : la tournée te rappelle de la prendre en partant.` : `⚠ ${loanWhere().replace(/^./, (c) => c.toUpperCase())} : la tournée passe d’abord la reprendre si c’est sur le trajet, sinon elle te prévient.`; };
 const FIX_HINT = 'Seulement si le client doit te voir à une heure précise : il passe à cette heure-là et les autres clients se calent autour.';
 // Heure fixe tapée : on coche la tournée de cette heure (le jour reste celui choisi) et on explique où il passe
 function demFixSync() {
@@ -5219,6 +5271,7 @@ function demFill() {
   if (known) { [['d-addr', known.address], ['d-city', known.city]].forEach(([id, v]) => { const x = $('#' + id); if (x && !x.value && v) x.value = v; }); toast(`Client connu : ${known.client || p.phone}`); }
   if (p.when) { const w = $(`input[name="d-when"][value="${p.when}"]`) || $(`input[name="d-when"][value="${/^demain/.test(p.when) ? 'demain' : 'soir'}"]`); if (w) w.checked = true; }
   if (p.note) { const n = $('#d-note'); if (n && !n.value) n.value = p.note; }
+  if (p.loanAsk) { const l = $('#d-loan'); if (l && !l.dataset.touched) l.checked = true; }
   const gs = p.type ? { name: p.type } : guessService(val('d-paste')), ty = $('#d-type');
   if (gs && ty && !ty.dataset.touched) ty.value = gs.name;
   const q = $('#d-qty'); if (q && !q.dataset.touched) { q.value = String(p.qty); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(p.qty, val('d-type'), Number(val('d-j2')) || 0)); }
@@ -5237,7 +5290,7 @@ async function demSave(a) {
   const qty = Number(val('d-qty')) || 1, T = repTypes(), type = val('d-type').trim() || 'Joystick drift (manette PS5)';
   const j2 = isDriftType(type) ? Math.min(qty, Number(val('d-j2')) || 0) : 0, total = parseNum(val('d-total')) ?? tourPrice(qty, type, j2);
   const r = { type, qty, unitPrice: num(T.get(type)) || num(tourCfg().p1), total, partsCost: 0, client: val('d-name').trim(), phone: val('d-phone').trim(), address: val('d-addr').trim(), city: val('d-city').trim(), note: val('d-note').trim(),
-    ...(j2 ? { j2, j2x: j2Extra() } : {}), picked: false, gotDate: '', done: false, result: '', returned: false, returnDate: '', paid: false, paidDate: '', planDate: /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), planSlot: (radioVal('d-when').match(/midi|aprem/) || [''])[0] };
+    ...(j2 ? { j2, j2x: j2Extra() } : {}), ...($('#d-loan') && $('#d-loan').checked ? { loanAsk: true } : {}), picked: false, gotDate: '', done: false, result: '', returned: false, returnDate: '', paid: false, paidDate: '', planDate: /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), planSlot: (radioVal('d-when').match(/midi|aprem/) || [''])[0] };
   Object.assign(r, placeVal('d'));
   r.date = r.planDate;
   if (!r.client && !r.phone) return fieldErr('d-name', 'Indique au moins le prénom ou le numéro.');
@@ -5339,6 +5392,7 @@ function openTourCfg() {
       <div class="field"><label for="t-fuel-px">Prix du gazole (€/L)</label><input id="t-fuel-px" class="inp" inputmode="decimal" placeholder="auto" value="${fuelPxSet() ? esc(decTxt(fuelPxSet(), 3)) : ''}">${errSlot('t-fuel-px')}<small class="hint">Vide : prix du jour des stations à 20 km de chez toi (site officiel prix-carburants). Sinon ton prix, pour les prochaines tournées.</small></div></div>
     </div>
     <div class="row2"><div class="field"><label for="t-stop">Minutes sur place par arrêt</label><input id="t-stop" class="inp" inputmode="numeric" value="${esc(String(c.stop))}"><small class="hint">Le temps de donner ou récupérer et d’encaisser. La route est comptée à part.</small></div>${textF('t-delai', 'Délai annoncé', c.delai)}</div>
+    <div class="field"><label for="t-loans">🎮 Manettes de prêt que tu as</label><input id="t-loans" class="inp" inputmode="numeric" value="${esc(String(loanTotal()))}"><small class="hint">Pour savoir s’il t’en reste une quand un client en veut une.</small></div>
     ${moneyF('t-p1', 'Drift : prix par manette', c.p1, 'Le même prix pour chaque manette, sans remise quand il y en a plusieurs')}
     ${moneyF('t-pj2', 'Drift : une manette avec les 2 joysticks', j2Price(), 'Le bouton « 🕹️🕹️ Les 2 joysticks » met ce prix pour cette manette')}
     ${textF('t-gar', 'Garantie', c.garantie)}
@@ -5486,6 +5540,7 @@ const TOUR_ACT = {
   'msg-reset': () => { const k = val('t-msgk'); $('#t-msg').value = MSG_DEF[k]; MSG_DRAFT[k] = ''; toast('Texte d’origine remis : touche Enregistrer'); },
   'tour-cfg-save': async (a) => {
     const t = { ...tourCfg(), formUrl: val('t-form').trim(), from: val('t-from').trim() || TOUR_DEF.from, to: val('t-to').trim() || TOUR_DEF.to, start: val('t-start') || TOUR_DEF.start, stop: Math.max(1, parseInt(val('t-stop'), 10) || TOUR_DEF.stop), end: val('t-end') || TOUR_DEF.end,
+      loans: (() => { const n = parseInt(val('t-loans'), 10); return isNaN(n) ? TOUR_DEF.loans : Math.max(0, Math.min(20, n)); })(),
       wdFrom: val('t-wd-from').trim() || TOUR_DEF.wdFrom, wdTo: val('t-wd-to').trim() || TOUR_DEF.wdTo, wdStart: val('t-wd-start') || TOUR_DEF.wdStart, wdEnd: val('t-wd-end') || TOUR_DEF.wdEnd,
       wd2: !!($('#t-wd2') || {}).checked, midStart: val('t-mid-start') || TOUR_DEF.midStart, midEnd: val('t-mid-end') || TOUR_DEF.midEnd, apStart: val('t-ap-start') || TOUR_DEF.apStart, apEnd: val('t-ap-end') || TOUR_DEF.apEnd,
       send: radioVal('t-send') || 'sms', ocrLeft: !!($('#t-ocrleft') || {}).checked, msgs: (() => { const ta = $('#t-msg'); if (ta) MSG_DRAFT[ta.dataset.k] = ta.value; const o = {}; Object.keys(MSG_DEF).forEach((k) => { const v = (MSG_DRAFT[k] || '').trim(); if (v && v !== MSG_DEF[k]) o[k] = v; }); return o; })(),
@@ -5516,7 +5571,13 @@ const TOUR_ACT = {
     const on = !r.loan;
     await repFast(r.id, on ? { loan: true, loanDate: today() } : { loan: false }, on ? `🎮 Manette de prêt chez ${r.client || 'ce client'}` : '🎮 Manette de prêt récupérée');
   },
-  'rep-pick': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (r) await stopDone(r.id, () => repFast(r.id, { picked: true, gotDate: today(), date: today(), planDate: '', planSlot: '', fix: null }, `${r.client || 'Client'} : c’est récupéré, direction l’atelier`)); },
+  'rep-pick': async (a) => {
+    const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return;
+    // Il voulait une manette de prêt : elle est notée comme donnée en même temps
+    const give = r.loanAsk && !r.loan ? { loanAsk: false, loan: true, loanDate: today() } : {};
+    await stopDone(r.id, () => repFast(r.id, { picked: true, gotDate: today(), date: today(), planDate: '', planSlot: '', fix: null, ...give }, `${r.client || 'Client'} : c’est récupéré, direction l’atelier${give.loan ? ' · 🎮 manette de prêt donnée' : ''}`));
+  },
+  'rep-loanask': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (r) await repFast(r.id, { loanAsk: false }, `${r.client || 'Client'} : plus besoin de manette de prêt`); },
   'rep-ready': async (a) => {
     const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return;
     const plan = readyPlan();
@@ -5744,6 +5805,7 @@ function openRep(id, copyOf, forC) {
           ${sw('r-restok', isDate(v.restPaid), 'Il a payé le reste', 'Le reste entre dans la caisse à cette date')}
           <div id="r-sec-restok" class="sub">${dateF('r-restPaid', 'Reste reçu le', isDate(v.restPaid) ? v.restPaid : today())}
             <div class="field"><span class="lbl">Reste payé en</span>${radios('r-rhow', PAY_OPTS, src ? 'auto' : repByOf({ _rest: true, _src: v }) || 'auto')}</div></div></div></div>
+      ${v.picked === false || !r ? sw('r-loanask', !!v.loanAsk && !src, '🎮 Il veut une manette de prêt', 'Tu la lui donnes en récupérant sa manette') : ''}
       ${sw('r-loan', !!v.loan && !src, '🎮 Manette de prêt donnée', 'Le client a ta manette de prêt : décoche quand il te l’a rendue')}
     </div>
     <div class="row2">${moneyF('r-parts', 'Pièces achetées <span class="opt-l">(facultatif)</span>', num(v.partsCost) || null)}${textF('r-client', 'Client <span class="opt-l">(facultatif)</span>', v.client || '', 'Prénom, pseudo…')}</div>
@@ -5910,7 +5972,12 @@ const ACT = {
     if (done && $('#r-atl') && $('#r-atl').checked) r.atl = true; else if (old && old.atl) r.atl = false;
     // Récupéré ou rendu depuis la fiche : l'adresse juste pour ce passage ne sert plus
     const tmpGone = !!(old && old.tmp && ((old.picked === false && picked) || (old.returned === false && ret)));
-    const loan = $('#r-loan').checked; if (loan || (old && old.loan)) { r.loan = loan; if (loan) r.loanDate = old && old.loan && isDate(old.loanDate) ? old.loanDate : today(); }
+    let loan = $('#r-loan').checked;
+    // Il voulait une manette de prêt et c'est maintenant récupéré : elle lui est donnée
+    const ask = !!($('#r-loanask') && $('#r-loanask').checked);
+    if (ask && picked) loan = true; else if (ask) r.loanAsk = true;
+    if (!r.loanAsk && old && old.loanAsk) r.loanAsk = false;
+    if (loan || (old && old.loan)) { r.loan = loan; if (loan) r.loanDate = old && old.loan && isDate(old.loanDate) ? old.loanDate : today(); }
     r.date = done ? val('r-date') : picked ? r.gotDate : (old && isDate(old.planDate) ? old.planDate : today());
     if (!picked && !(old && isDate(old.planDate))) r.planDate = planDateNow();
     if (!r.type) return fieldErr('r-type', 'Indique le type de prestation.');
@@ -7289,6 +7356,8 @@ function bind() {
     if (e.target.id === 'x-now' || e.target.id === 'x-time') xpSync();
     if (e.target.id === 'sp-type' || e.target.id === 'sp-qty') { spPrice(); if (e.target.id === 'sp-type') $$('#sheet-root [data-act="sp-pick"]').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.startsWith(e.target.value.trim() + ' · ')))); }
     if (e.target.id === 'x-qty' || e.target.id === 'x-type' || e.target.id === 'x-j2') { const f = $('#x-j2-f'); if (f) f.hidden = !isDriftType(val('x-type')); const t = $('#x-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('x-qty')) || 1, val('x-type').trim(), Number(val('x-j2')) || 0)); }
+    // Case « manette de prêt » touchée à la main : la lecture du message ne la recoche plus
+    if (e.target.id === 'd-loan') e.target.dataset.touched = '1';
     if (e.target.id === 'd-qty' || e.target.id === 'd-j2') { if (e.target.id === 'd-qty') e.target.dataset.touched = '1'; const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, val('d-type'), Number(val('d-j2')) || 0)); }
     if (e.target.id === 'd-type') { e.target.dataset.touched = '1'; const f = $('#d-j2-f'); if (f) f.hidden = !isDriftType(e.target.value.trim()); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, e.target.value.trim(), Number(val('d-j2')) || 0)); }
     if (e.target.id === 'r-picked') repSections();
