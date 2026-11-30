@@ -142,6 +142,12 @@ main{padding-block:16px calc(104px + env(safe-area-inset-bottom,0px))}
 .stabs button{height:40px;border:0;border-radius:11px;background:none;font:inherit;font-weight:800;font-size:14.5px;color:var(--ink-2);cursor:pointer}
 .stabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .cl.rp{grid-template-columns:46px minmax(0,1fr) auto}
+.at-tabs{grid-template-columns:1fr 1fr;margin:0 0 12px} .cli-search{margin:0 0 12px} .cli-search .inp{width:100%;font-size:16px}
+.cl.cli-row{grid-template-columns:36px minmax(0,1fr) auto;width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;font:inherit;font-size:13.5px;color:inherit;cursor:pointer;padding:10px 0}
+.cli-row:first-child{border-top:0} .cli-open{color:var(--warn);font-weight:800}
+.cli-av{width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:800;font-size:15px}
+.cli-av.lg{width:48px;height:48px;font-size:20px;flex:none} .cli-hh{display:flex;gap:12px;align-items:center} .cli-id{min-width:0} .cli-id h2{margin:0} .cli-id small{display:block;color:var(--muted);overflow-wrap:anywhere;margin-top:2px}
+.cli-sum{margin:10px 0 12px;font-size:13.5px} .cli-back{display:inline-block;margin:0 0 10px;font-weight:700}
 .strip.rep{background:var(--good-soft)}
 .sv-list{display:grid;gap:10px}
 .sv{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
@@ -817,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'f74c7c0a7661';
+const APP_VERSION = '3f3453c35bda';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -1433,7 +1439,7 @@ function walletCard(R) {
     <div class="cx-hist">
       <div class="cx-hh"><h3 class="cx-ht">Historique</h3><div class="chips cx-f" role="tablist" aria-label="Historique de ton argent">${LEDGER_F.map(([v, l]) => `<button class="chip" role="tab" data-act="ledger-f" data-v="${v}" aria-selected="${f === v}" aria-pressed="${f === v}">${l}</button>`).join('')}</div></div>
       ${f === 'in' && LF.length ? `<p class="cx-tot">${plural(LF.filter((e) => (e.d || '').startsWith(m)).length, 'rentrée')} en ${monthName(m)} : <b>${eur(sum(LF.filter((e) => (e.d || '').startsWith(m)), (e) => e.a))}</b></p>` : ''}
-      ${shown.length ? shown.map((e) => `<div class="cl"${e.i ? ` role="button" tabindex="0" data-act="open" data-id="${esc(e.i.id)}"` : e.bk ? ` role="button" tabindex="0" data-act="bank-tx" data-id="${esc(e.bk.id)}"` : ''}>
+      ${shown.length ? shown.map((e) => `<div class="cl"${e.i ? ` role="button" tabindex="0" data-act="open" data-id="${esc(e.i.id)}"` : e.bk ? ` role="button" tabindex="0" data-act="bank-tx" data-id="${esc(e.bk.id)}"` : e.rep ? ` role="button" tabindex="0" data-act="rep-edit" data-id="${esc(e.rep.id)}"` : ''}>
         <span class="d">${dShort(e.d)}</span>
         ${icon(e)}
         <span class="t">${e.label}${e.i ? ` ${tag(e.i)}` : ''}<small>${e.i ? esc(e.i.model) : esc(e.note)}</small></span>
@@ -1533,7 +1539,7 @@ function cashCard() {
     <div class="cx-hist">
       <div class="cx-hh"><h3 class="cx-ht">Historique</h3><div class="chips cx-f" role="tablist" aria-label="Historique de la caisse">${LEDGER_F.map(([v, l]) => `<button class="chip" role="tab" data-act="ledger-f" data-v="${v}" aria-selected="${f === v}" aria-pressed="${f === v}">${l}</button>`).join('')}</div></div>
       ${f === 'in' && LF.length ? `<p class="cx-tot">${plural(LF.filter((e) => (e.d || '').startsWith(m)).length, 'rentrée')} en ${monthName(m)} : <b>${eur(sum(LF.filter((e) => (e.d || '').startsWith(m)), (e) => e.a))}</b></p>` : ''}
-      ${shown.length ? shown.map((e) => `<div class="cl"${e.i ? ` role="button" tabindex="0" data-act="open" data-id="${esc(e.i.id)}"` : e.bk ? ` role="button" tabindex="0" data-act="bank-tx" data-id="${esc(e.bk.id)}"` : ''}>
+      ${shown.length ? shown.map((e) => `<div class="cl"${e.i ? ` role="button" tabindex="0" data-act="open" data-id="${esc(e.i.id)}"` : e.bk ? ` role="button" tabindex="0" data-act="bank-tx" data-id="${esc(e.bk.id)}"` : e.rep ? ` role="button" tabindex="0" data-act="rep-edit" data-id="${esc(e.rep.id)}"` : ''}>
         <span class="d">${dShort(e.d)}</span>
         ${icon(e)}
         <span class="t">${e.label}${e.i ? ` ${tag(e.i)}` : ''}<small>${e.i ? esc(e.i.model) : esc(e.note)}${e.cash ? ` · <button class="xbtn ${S.confirmCash === e.cash.id ? 'on' : ''}" data-act="cash-del" data-id="${esc(e.cash.id)}">${S.confirmCash === e.cash.id ? 'Confirmer la suppression' : 'Supprimer'}</button>` : ''}</small></span>
@@ -2784,13 +2790,6 @@ function reparoHtml() {
   const types = by((r) => lbl.get(norm(r.type || '?'))).sort((a, b) => b[1].net - a[1].net);
   const months = by((r) => repPaidOn(r).slice(0, 7)).sort((a, b) => b[0].localeCompare(a[0]));
   const table = (rows, first, lab) => `<div class="tbl-wrap"><table><thead><tr><th>${first}</th><th>Nb</th><th>Encaissé</th><th>Gain</th></tr></thead><tbody>${rows.map(([k, x]) => `<tr><td>${esc(lab(k))}</td><td>${x.n}</td><td>${eur(x.ca)}</td><td><b class="${x.net < 0 ? 'neg' : 'pos'}">${eurS(x.net)}</b></td></tr>`).join('')}</tbody></table></div>`;
-  const steps = (r) => [r.sp ? [`✅ fait sur place ${dShort(r.date)}`, repPaid(r) && isDate(r.paidDate) ? `payé${r.paidDate === r.date ? '' : ' ' + dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' · ') : [isDate(r.gotDate) ? `récupéré ${dShort(r.gotDate)}` : '', repDone(r) && isDate(r.date) ? `${r.result === 'ko' ? 'échec' : 'réparé'} ${dShort(r.date)}` : '', r.returned !== false && isDate(r.returnDate) ? `rendu ${dShort(r.returnDate)}` : '', repPaid(r) && isDate(r.paidDate) ? `payé ${dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' → '), restOwed(r) ? `💶 reste ${eur(restOwed(r))} à payer${isDate(r.restBy) ? ` pour le ${dShort(r.restBy)}` : ''}` : repRest(r) ? `💶 reste ${eur(repRest(r))} payé ${dShort(r.restPaid)}${repPayHow(r, true)}` : '', r.loan ? '🎮 a ta manette de prêt' : r.loanAsk && r.picked === false ? '🎮 veut une manette de prêt' : '', r.fu === 'sent' ? `💬 suivi envoyé${isDate(r.fuDate) ? ' ' + dShort(r.fuDate) : ''}` : r.fu === 'skip' ? '💬 sans message de suivi' : fuWait(r) ? '💬 à contacter' : ''].filter(Boolean).join(' · ');
-  const row = (r) => { const st = repStage(r); return `<div class="cl rp">
-      <span class="d">${dShort(r.date || r.gotDate)}</span>
-      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${steps(r) ? steps(r) + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.client ? ' · ' + esc(r.client) : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
-        <span class="rp-act"><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${smsBtn(r, 'btn sm', '💬 SMS')}${r.client ? `<button class="btn sm" data-act="rep-more" data-id="${esc(r.id)}">➕ Autre réparation</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
-      <span class="a"><b class="${repPaid(r) && !restOwed(r) ? 'in' : ''}">${eurS(repNet(r))}</b>${!repPaid(r) ? '<small>à encaisser</small>' : restOwed(r) ? `<small>dont ${eur(restOwed(r))} pas encore payé</small>` : num(r.partsCost) ? `<small>facturé ${eur(repTotal(r))}</small>` : ''}</span>
-    </div>`; };
   return head + `
     ${R.length ? `<div class="chips" role="toolbar" aria-label="Période des stats Réparo">${pChips}</div>` : ''}
     ${tiles.length ? `<div class="tiles t4">${tiles.map(tileHtml).join('')}</div>` : R.length ? `<section class="card"><p style="margin:0">Aucune réparation payée en ${monthName(ym)}.</p></section>` : ''}
@@ -2803,8 +2802,20 @@ function reparoHtml() {
       <details class="tview"><summary>Détail par intitulé, depuis le début</summary>${table(types, 'Intitulé', (k) => k)}</details></section>` : ''}
     ${open.length ? `<button class="strip" data-act="view" data-view="atelier"><span>🔧 <b>${plural(open.length, 'prestation')}</b> en cours</span><span>à gérer dans l’onglet Atelier</span>${ic('right')}</button>` : ''}
     ${R.length ? `<section class="card"><div class="card-h"><h2 class="sec">Par mois</h2><span class="muted" style="font-size:12.5px">date de paiement</span></div>${table(months, 'Mois', (k) => monthLabel(k))}</section>` : ''}
-    <section class="card"><div class="card-h"><h2 class="sec">Toutes les prestations</h2><span class="muted" style="font-size:12.5px">${plural(all.length, 'prestation')}</span></div><div>${all.map(row).join('')}</div></section>
+    <button class="strip" data-act="at-clients"><span>👥 <b>Historique</b> · ${plural(cliN(clientGroups()), 'client')}, ${plural(all.length, 'prestation')}</span><span>pour modifier ou ajouter : onglet Atelier › Clients</span>${ic('right')}</button>
     ${wallet() ? '' : `<section class="card"><label class="sw"><span class="sw-t"><b>Compter Réparo dans la caisse</b><small>L’argent reçu pour les réparations s’ajoute à l’argent disponible pour acheter, à la date du paiement</small></span><input type="checkbox" id="rep-cash" role="switch" ${repInCash() ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label></section>`}`;
+}
+
+const repSteps = (r) => [r.sp ? [`✅ fait sur place ${dShort(r.date)}`, repPaid(r) && isDate(r.paidDate) ? `payé${r.paidDate === r.date ? '' : ' ' + dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' · ') : [isDate(r.gotDate) ? `récupéré ${dShort(r.gotDate)}` : '', repDone(r) && isDate(r.date) ? `${r.result === 'ko' ? 'échec' : 'réparé'} ${dShort(r.date)}` : '', r.returned !== false && isDate(r.returnDate) ? `rendu ${dShort(r.returnDate)}` : '', repPaid(r) && isDate(r.paidDate) ? `payé ${dShort(r.paidDate)}${repPayHow(r, false)}` : ''].filter(Boolean).join(' → '), restOwed(r) ? `💶 reste ${eur(restOwed(r))} à payer${isDate(r.restBy) ? ` pour le ${dShort(r.restBy)}` : ''}` : repRest(r) ? `💶 reste ${eur(repRest(r))} payé ${dShort(r.restPaid)}${repPayHow(r, true)}` : '', r.loan ? '🎮 a ta manette de prêt' : r.loanAsk && r.picked === false ? '🎮 veut une manette de prêt' : '', r.fu === 'sent' ? `💬 suivi envoyé${isDate(r.fuDate) ? ' ' + dShort(r.fuDate) : ''}` : r.fu === 'skip' ? '💬 sans message de suivi' : fuWait(r) ? '💬 à contacter' : ''].filter(Boolean).join(' · ');
+// Une prestation dans l'historique d'un client : où elle en est, ce qui a été payé et comment, et les boutons pour la modifier
+function repHistRow(r) {
+  const st = repStage(r), sp = repSteps(r);
+  return `<div class="cl rp">
+      <span class="d">${dShort(repTs(r))}</span>
+      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${sp ? sp + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
+        <span class="rp-act"><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${st.k === 'pay' ? `<button class="btn sm primary" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button>` : st.k === 'due' ? `<button class="btn sm primary" data-act="rest-got" data-id="${esc(r.id)}">✅ Reste reçu</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
+      <span class="a"><b class="${repPaid(r) && !restOwed(r) ? 'in' : ''}">${eur(repTotal(r))}</b>${!repPaid(r) ? '<small>à encaisser</small>' : restOwed(r) ? `<small>dont ${eur(restOwed(r))} pas encore payé</small>` : num(r.partsCost) ? `<small>gain ${eurS(repNet(r))}</small>` : ''}</span>
+    </div>`;
 }
 
 function repTypes() {
@@ -4845,8 +4856,12 @@ function renderAtelier() {
       `<button class="btn sm grow" data-act="rep-atlpay" data-id="${esc(r.id)}">${atlBtnTxt(r)}</button><button class="btn sm" data-act="tour-at" data-id="${esc(r.id)}">🚗 Tournée</button>`); };
   const payRow = (r) => line(r, dShort(r.returnDate || r.date), `rendu le ${dShort(r.returnDate || r.date)} · ${eur(repTotal(r))} à payer${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}`, '',
     `<button class="btn sm primary grow" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button><button class="btn sm" data-act="part-open" data-id="${esc(r.id)}">Pas tout payé</button>`);
+  const atTab = S.atTab === 'clients' ? 'clients' : 'cours';
+  const tabs = `<div class="stabs at-tabs" role="tablist" aria-label="Atelier">${[['cours', '🔧 En cours'], ['clients', '👥 Clients']].map(([v, l]) => `<button role="tab" data-act="at-tab" data-v="${v}" aria-selected="${atTab === v}">${l}</button>`).join('')}</div>`;
+  if (atTab === 'clients') { el.innerHTML = `<div class="ttl-row"><div><div class="eyebrow">Réparo · historique de tes clients</div><h1 class="h1">Atelier</h1></div></div>${tabs}${clientsHtml()}`; return; }
   el.innerHTML = `
     <div class="ttl-row"><div><div class="eyebrow">Réparo · ce qui est à ton atelier</div><h1 class="h1">Atelier</h1></div></div>
+    ${tabs}
     <div class="at-quick"><button class="btn sm primary" data-act="sp-add">✅ Fait sur place</button><button class="btn sm" data-act="xp-add">⚡ Express</button><button class="btn sm" data-act="rep-add">${ic('plus')} Prestation</button></div>
     <p class="at-sum"><b>${sum(W, repQty)}</b> à réparer · <b>${sum(R, repQty) + sum(A, repQty)}</b> à rendre${X.length ? ` · <b>${X.length}</b> express` : ''}${repWait() ? ` · <b>${eur(repWait())}</b> à encaisser` : ''}</p>
     <section class="card"><div class="card-h"><h2 class="sec">🔧 À réparer</h2><span class="muted" style="font-size:12.5px">${plural(sum(W, repQty), 'objet')}</span></div>
@@ -4859,6 +4874,74 @@ function renderAtelier() {
     ${P.length ? `<section class="card"><div class="card-h"><h2 class="sec">💸 Rendus, pas encore payés</h2><span class="muted" style="font-size:12.5px">${eur(sum(P, repTotal))}</span></div>${P.map(payRow).join('')}</section>` : ''}
     ${restCard()}
     ${loanCard()}`;
+}
+
+/* ---------- Historique des clients (Atelier › Clients) ---------- */
+// Un client = un numéro de téléphone ; sans numéro, le prénom + la commune. Une prestation sans numéro rejoint le client
+// qui a le même prénom et la même commune (ou le même prénom, s'il n'y en a qu'un et qu'elle n'a pas de commune).
+const cliPh = (r) => { const ph = String(r.phone || '').replace(/\D/g, ''); return ph.length >= 6 ? 'p' + ph : ''; };
+const repTs = (r) => [r.paidDate, r.restPaid, r.returnDate, r.date, r.gotDate, r.planDate, String(r.createdAt || '').slice(0, 10)].filter(isDate).sort().pop() || '';
+const repPaidAmt = (r) => (repPaid(r) ? Math.max(0, repTotal(r) - restOwed(r)) : 0);
+function clientGroups() {
+  const G = new Map(), byNC = new Map(), byN = new Map();
+  const nm = (r) => normC(String(r.client || '').trim()), nc = (r) => nm(r) + '|' + normC(r.city || '');
+  const add = (k, r) => { let g = G.get(k); if (!g) { g = { k, reps: [] }; G.set(k, g); } g.reps.push(r); };
+  const one = (M, key, k) => { const v = M.get(key); M.set(key, v === undefined || v === k ? k : null); };
+  S.repairs.forEach((r) => { const k = cliPh(r); if (!k) return; add(k, r); if (nm(r)) { one(byNC, nc(r), k); one(byN, nm(r), k); } });
+  S.repairs.forEach((r) => {
+    if (cliPh(r)) return; if (!nm(r)) { add('x', r); return; }
+    add(byNC.get(nc(r)) || (!normC(r.city || '') && byN.get(nm(r))) || 'n' + nc(r), r);
+  });
+  const L = [...G.values()].map((g) => {
+    g.reps.sort((a, b) => repTs(b).localeCompare(repTs(a)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const f = (k) => (g.reps.find((r) => String(r[k] || '').trim()) || {})[k] || '';
+    const ad = g.reps.find((r) => String(r.address || '').trim()) || {};
+    const x = g.k === 'x'; // sans prénom ni numéro : des gens différents, pas d'adresse commune
+    return Object.assign(g, { name: f('client'), phone: x ? '' : f('phone'), address: x ? '' : ad.address || '', city: x ? '' : ad.city || f('city'), adRep: x ? null : ad.id ? ad : null, last: repTs(g.reps[0]),
+      first: g.reps.map((r) => [r.gotDate, r.date, String(r.createdAt || '').slice(0, 10)].filter(isDate).sort()[0] || '').filter(Boolean).sort()[0] || '',
+      np: g.reps.length, paid: sum(g.reps, repPaidAmt), owe: sum(g.reps.filter((r) => repStage(r).k === 'pay'), repTotal) + sum(g.reps, restOwed) /* ce qu'il doit vraiment : rendu pas payé, ou reste dû */, open: g.reps.filter((r) => !['ok', 'pay', 'due'].includes(repStage(r).k)).length });
+  });
+  return L.sort((a, b) => (a.k === 'x') - (b.k === 'x') || b.last.localeCompare(a.last));
+}
+// Recherche : prénom, numéro (3 chiffres ou plus), commune, ou la réparation (« HDMI », « tablette »…)
+function cliFilter(L, q) {
+  const t = normC(q), dg = String(q || '').replace(/\D/g, ''); if (!t && !dg) return L;
+  const word = (x) => { const n = normC(x); return n.startsWith(t) || n.split(' ').some((w) => w.startsWith(t)); };
+  return L.filter((g) => (t && (word(g.name) || word(g.city) || (t.length >= 3 && g.reps.some((r) => normC(r.type).includes(t) || normC(r.note).includes(t)))))
+    || (dg.length >= 3 && String(g.phone).replace(/\D/g, '').includes(dg)));
+}
+const cliName = (g) => g.name || g.phone || 'Sans prénom';
+const cliInit = (g) => (g.name ? esc(String(g.name).trim().charAt(0).toUpperCase()) : g.phone ? '📞' : '?');
+const cliRow = (g) => `<button type="button" class="cl cli-row" data-act="cli-open" data-k="${esc(g.k)}"><span class="cli-av" aria-hidden="true">${cliInit(g)}</span>
+  <span class="t"><b>${esc(cliName(g))}</b>${g.city ? ` · ${esc(g.city)}` : ''}<small>${plural(g.np, 'réparation')}${g.last ? ` · dernière le ${dShort(g.last)}` : ''}${g.open ? ` · <b class="cli-open">${g.open} en cours</b>` : ''}</small></span>
+  <span class="a">${g.paid || g.owe ? `<b>${eur(g.paid)}</b>${g.owe ? `<small class="neg">doit ${eur(g.owe)}</small>` : '<small>payé</small>'}` : ''}</span></button>`;
+const cliN = (A) => A.filter((g) => g.k !== 'x').length; // « Sans prénom » n'est pas un client
+const cliCount = (F, L) => (F.length === L.length ? plural(cliN(L), 'client') : `${cliN(F)} sur ${cliN(L)}`);
+const cliList = (F) => (F.length ? F.map(cliRow).join('') : `<p class="muted" style="margin:8px 0 0">Aucun client pour « ${esc(S.cliQ || '')} ».</p>`);
+function clientsHtml() {
+  const L = clientGroups();
+  if (S.atCli) { // si son prénom ou son numéro a changé, on reste sur sa page
+    const ids = S.atCliIds || [], g = L.find((x) => x.k === S.atCli) || L.find((x) => x.k !== 'x' && x.reps.some((r) => ids.includes(r.id)));
+    if (g) { S.atCli = g.k; S.atCliIds = g.reps.map((r) => r.id); return cliPage(g); } S.atCli = null;
+  }
+  if (!L.length) return '<section class="card"><p style="margin:0">Pas encore de client : ils arrivent ici dès ta première réparation.</p></section>';
+  const F = cliFilter(L, S.cliQ || '');
+  return `<div class="cli-search"><input id="cli-q" class="inp" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Prénom, numéro, ville ou réparation" aria-label="Chercher un client" value="${esc(S.cliQ || '')}"></div>
+    <section class="card"><div class="card-h"><h2 class="sec">👥 Tes clients</h2><span class="muted" id="cli-n" style="font-size:12.5px">${cliCount(F, L)}</span></div><div id="cli-list">${cliList(F)}</div></section>`;
+}
+// Ses infos rassemblées de toutes ses fiches (la plus récente peut ne pas avoir son numéro ou son adresse)
+const cliWho = (g) => ({ ...cliOf(g.adRep || g.reps[0]), client: g.name, phone: g.phone, city: g.city });
+// La page d'un client : ses infos, tout ce qu'il t'a confié, et « Nouvelle réparation » avec ses infos déjà remplies
+function cliPage(g) {
+  const tel = telNum(g.phone);
+  const todo = g.reps.filter((r) => repStage(r).k !== 'ok'); // en cours, à rendre, à payer, reste dû : en haut
+  const where = [g.address, g.city].filter(Boolean).join(', ');
+  return `<button class="lnk cli-back" data-act="cli-back">← Tous les clients</button>
+    <section class="card cli-head"><div class="cli-hh"><span class="cli-av lg" aria-hidden="true">${cliInit(g)}</span><div class="cli-id"><h2 class="sec">${esc(cliName(g))}</h2>
+      <small>${[g.phone ? (tel ? `<a href="tel:${esc(tel)}">📞 ${esc(g.phone)}</a>` : `📞 ${esc(g.phone)}`) : '', where ? `📍 ${esc(where)}` : ''].filter(Boolean).join(' · ')}</small></div></div>
+      <p class="cli-sum">${g.first ? `Client depuis le ${dShort(g.first)} · ` : ''}${plural(g.np, 'réparation')}${g.paid ? ` · <b>${eur(g.paid)}</b> payés` : ''}${g.owe ? ` · <b class="neg">doit encore ${eur(g.owe)}</b>` : ''}</p>
+      ${g.k !== 'x' ? `<div class="btns"><button class="btn primary grow" data-act="cli-new" data-k="${esc(g.k)}">➕ Nouvelle réparation</button>${smsBtn(g, 'btn', '💬 SMS')}</div>` : ''}</section>
+    <section class="card"><div class="card-h"><h2 class="sec">${g.k === 'x' ? 'Réparations sans prénom' : 'Ses réparations'}</h2><span class="muted" style="font-size:12.5px">${todo.length ? 'à faire en haut' : 'la plus récente en haut'}</span></div>${[...todo, ...g.reps.filter((r) => !todo.includes(r))].map(repHistRow).join('')}</section>`;
 }
 
 /* ---------- Fait sur place : une petite prestation faite tout de suite devant le client (ex. un capuchon de joystick) ---------- */
@@ -5892,7 +5975,13 @@ function render() {
 const saveFilters = () => LS.set('filters', { st: S.f.st, cat: S.f.cat, sort: S.f.sort, group: S.f.group, view: S.f.view });
 
 const ACT = {
-  view: (a) => setView(a.dataset.view),
+  // Toucher encore « Atelier » en bas quand tu y es déjà : retour à ce qui est en cours
+  view: (a) => { if (a.dataset.view === 'atelier' && a.classList.contains('tab') && S.view === 'atelier') { S.atTab = 'cours'; S.atCli = null; } setView(a.dataset.view); },
+  'at-tab': (a) => { S.atTab = a.dataset.v === 'clients' ? 'clients' : 'cours'; S.atCli = null; renderAtelier(); window.scrollTo(0, 0); },
+  'at-clients': () => { S.atTab = 'clients'; S.atCli = null; setView('atelier'); window.scrollTo(0, 0); },
+  'cli-open': (a) => { S.atCli = a.dataset.k; S.atCliIds = null; renderAtelier(); window.scrollTo(0, 0); },
+  'cli-new': (a) => { const g = clientGroups().find((x) => x.k === a.dataset.k); if (g && g.k !== 'x') openRep(null, null, cliWho(g)); },
+  'cli-back': () => { S.atCli = null; S.atCliIds = null; renderAtelier(); window.scrollTo(0, 0); },
   add: () => openForm('new'),
   settings: () => openSettings(),
   month: (a) => { const n = addMonths(S.month, +a.dataset.d); if (n <= thisMonth()) { S.month = n; renderAccueil(); } },
@@ -7360,6 +7449,7 @@ function bind() {
   document.addEventListener('change', (e) => { if (e.target.id !== 'bk-cash') return; const on = e.target.checked; write(() => commit((d) => { d.settings.bankCash = on; }, on ? 'Banque : dépenses pro retirées de la caisse' : 'Banque : dépenses pro plus retirées de la caisse')); });
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details[data-ledger]')) S.ledgerOpen = e.target.open; }, true);
   document.addEventListener('change', (e) => { if (e.target.id !== 'bk-fcat' && e.target.id !== 'bk-facc') return; if (e.target.id === 'bk-fcat') S.bankCat = e.target.value; else S.bankAcc = e.target.value; const l = $('#bk-ops-l'); if (l) l.innerHTML = bankOpsList(); });
+  document.addEventListener('input', (e) => { if (e.target.id !== 'cli-q') return; S.cliQ = e.target.value; const L = clientGroups(), F = cliFilter(L, S.cliQ); const b = $('#cli-list'); if (b) b.innerHTML = cliList(F); const n = $('#cli-n'); if (n) n.textContent = cliCount(F, L); });
   document.addEventListener('input', (e) => { if (e.target.id !== 'bk-q') return; S.bankQ = e.target.value; const l = $('#bk-ops-l'); if (l) l.innerHTML = bankOpsList(); const n = $('#bk-ops-nav'); if (n) n.hidden = !!S.bankQ.trim(); });
   document.addEventListener('pointermove', bChartHover, { passive: true });
   document.addEventListener('pointerdown', bChartHover, { passive: true });
@@ -7466,7 +7556,7 @@ async function init() {
 }
 
 // Accès réservé aux tests locaux (jamais actif sur le site en ligne)
-if (location.hostname === 'localhost') window.__app = { S, ocrImages, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound };
+if (location.hostname === 'localhost') window.__app = { S, ocrImages, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound, clientGroups };
 init();
 })();
 </script>
