@@ -678,7 +678,7 @@ tr.click{cursor:pointer}
 .bk-ins{list-style:none;margin:0;padding:0;display:grid;gap:10px} .bk-ins li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;font-size:14px;line-height:1.45} .bk-ins li > span:first-child{font-size:17px;line-height:1.3}
 button.bk-a{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;font:inherit;color:inherit;cursor:pointer}
 .bk-logo.l{background:#EC5A13} .bk-logo.e{background:#1E7F4F}
-.pay-by{display:grid;grid-template-columns:1fr 1fr;gap:10px} .pay-by .btn{min-height:64px;font-size:15.5px;white-space:normal;line-height:1.25}
+.pay-by{display:grid;grid-template-columns:1fr 1fr;gap:10px} .pay-by .btn{min-height:64px;font-size:15.5px;white-space:normal;line-height:1.25} .pay-both{width:100%;margin-top:10px;min-height:48px} .pm-box{margin-top:12px}
 @media (max-width:360px){.pay-by{grid-template-columns:1fr}}
 .bk-lw .lb{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .bk-lw .lb > span{min-width:0;font-weight:700}
@@ -817,7 +817,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '4eaa950de571';
+const APP_VERSION = 'f74c7c0a7661';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -1094,7 +1094,7 @@ function stateLine(i) {
 }
 // Caisse depuis le début : apports − retraits + ventes encaissées − achats.
 // Réparo : prestations de réparation (montant = quantité × prix, gain = montant − pièces)
-const repQty = (r) => (r._rest ? 0 : Math.max(1, num(r.qty) || 1)); // le reste payé plus tard n'est pas une réparation de plus
+const repQty = (r) => (r._more ? 0 : Math.max(1, num(r.qty) || 1)); // le reste payé plus tard, ou la part en virement, n'est pas une réparation de plus
 // Montant réellement payé : « total » si renseigné (geste commercial, prix de lot), sinon quantité × prix unitaire
 const repTotal = (r) => (r.total != null && r.total !== '' ? num(r.total) : repQty(r) * num(r.unitPrice));
 const repNet = (r) => repTotal(r) - num(r.partsCost);
@@ -1110,19 +1110,45 @@ const repGot = (r) => (repPaid(r) ? repNet(r) - restOwed(r) : 0);
 // Les paiements reçus, pour la caisse et les stats : une ligne par prestation payée, deux quand le reste est arrivé plus tard
 function repPayRows() {
   const out = [];
+  // Payé avec les deux (« mix ») : une ligne pour la part en espèces, une pour la part en virement
+  const put = (row, by, cash) => {
+    if (by !== 'mix') { out.push(row); return; }
+    const a = repTotal(row), c = Math.min(Math.max(0, num(cash)), a);
+    if (c <= 0.004 || c >= a - 0.004) { out.push({ ...row, _src: row._src || row, _by: c > 0.004 ? 'cash' : 'bank' }); return; }
+    out.push({ ...row, total: Math.round(c * 100) / 100, _src: row._src || row, _by: 'cash', _part: 'c' });
+    out.push({ ...row, total: Math.round((a - c) * 100) / 100, partsCost: 0, _src: row._src || row, _by: 'bank', _part: 'b', _more: true });
+  };
   S.repairs.filter(repPaid).forEach((r) => {
-    const x = repRest(r); if (!x) { out.push(r); return; }
-    out.push({ ...r, total: repTotal(r) - x, _src: r });
-    if (isDate(r.restPaid)) out.push({ ...r, total: x, partsCost: 0, paidDate: r.restPaid, _rest: true, _src: r });
+    const x = repRest(r); if (!x) { put(r, r.payBy, r.payCash); return; }
+    put({ ...r, total: repTotal(r) - x, _src: r }, r.payBy, r.payCash);
+    if (isDate(r.restPaid)) put({ ...r, total: x, partsCost: 0, paidDate: r.restPaid, _rest: true, _more: true, _src: r }, r.restPayBy, r.restCash);
   });
   return out;
 }
 // Comment le client a payé : « cash » (espèces) ou « bank » (virement, Wero, carte). Rien de choisi : l'appli regarde tes comptes.
 // payBy = le 1er paiement, restPayBy = le reste payé plus tard.
-const repPayKey = (x) => `${(x._src || x).id}:${x._rest ? 1 : 0}`;
-const repByOf = (x) => { const s = x._src || x, v = x._rest ? s.restPayBy : s.payBy; return v === 'cash' || v === 'bank' ? v : ''; };
-const payPatch = (k, by, r) => (by ? { [k]: by } : r && r[k] ? { [k]: '' } : {});
+// Payé avec les deux : payBy (ou restPayBy) = 'mix', payCash (ou restCash) = la part en espèces, le reste par virement.
+// La part en espèces garde la clé d'avant (déjà comptée dans tes espèces), la part en virement a la sienne (« b »).
+const repPayKey = (x) => `${(x._src || x).id}:${x._rest ? 1 : 0}${x._part === 'b' ? 'b' : ''}`;
+const repByOf = (x) => { const s = x._src || x, v = x._by || (x._rest ? s.restPayBy : s.payBy); return v === 'cash' || v === 'bank' ? v : ''; };
+// « by » venu du choix « Les deux » : 'mix:<espèces>:<virement>'
+const payMix = (by) => { const m = /^mix:(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(by || ''); return m ? { c: +m[1], b: +m[2] } : null; };
+const PAY_CK = { payBy: 'payCash', restPayBy: 'restCash' };
+const payPatch = (k, by, r) => { const m = payMix(by), ck = PAY_CK[k];
+  if (m) return { [k]: 'mix', [ck]: m.c };
+  return { ...(by ? { [k]: by } : r && r[k] ? { [k]: '' } : {}), ...(r && r[ck] != null && r[ck] !== '' ? { [ck]: '' } : {}) }; };
 const PAY_OPTS = [['cash', '💶 Espèces'], ['bank', '🏦 Virement, Wero, carte'], ['auto', 'Je ne sais plus']];
+// Dans la fiche : aussi « Les deux », avec la part en espèces
+const PAY_OPTS_MIX = [PAY_OPTS[0], PAY_OPTS[1], ['mix', '💶 + 🏦 Les deux'], PAY_OPTS[2]];
+const payMixF = (px, cash, total) => `<div id="${px}-mix" class="sub" hidden>${moneyF(px + '-cash', 'Dont en espèces', cash || null, total != null ? `Le reste de ${eur(total)} par virement` : 'Le reste par virement')}</div>`;
+// Lit le choix d'une fiche : 'cash', 'bank', '' (je ne sais plus) ou 'mix:<espèces>:<virement>' ; null si la part en espèces est à corriger
+function payHowVal(px, amount) {
+  const v = radioVal(px); if (v === 'cash' || v === 'bank') return v; if (v !== 'mix') return '';
+  const c = parseNum(val(px + '-cash'));
+  if (c == null || c < 0) { fieldErr(px + '-cash', 'Écris combien il t’a donné en espèces.'); return null; }
+  if (c > amount + 0.004) { fieldErr(px + '-cash', `C’est plus que ce qu’il a payé (${eur(amount)}).`); return null; }
+  return c <= 0.004 ? 'bank' : c >= amount - 0.004 ? 'cash' : `mix:${Math.round(c * 100) / 100}:${Math.round((amount - c) * 100) / 100}`;
+}
 function repStage(r) {
   if (r.xp && r.returned === false) return { k: 'xp', t: r.picked === false ? `Express · ${xpWhen(r)}` : 'Express · en cours', next: ['xp-done', 'Réparé et payé'] };
   if (r.picked === false) return { k: 'pick', t: 'À récupérer', next: ['rep-pick', 'Récupéré'] };
@@ -1173,7 +1199,7 @@ function cashLedger(all) {
     if (isPaid(i)) ev.push({ d: paidOn(i), k: 2, kind: 'vente', label: isShipSale(i.sellChannel) ? 'Paiement de la vente' : 'Vente', a: num(i.sellPrice) - num(i.sellFees), i });
   });
   if (all || repInCash()) repPayRows().forEach((r) => { const s = r._src || r, q = repQty(s), by = repMethod(r);
-    ev.push({ d: repPaidOn(r), k: 3, kind: 'client', by, label: esc(s.client || s.type || 'Client Réparo'), note: `${s.client ? s.type || 'Réparo' : 'Réparo'}${q > 1 ? ' ×' + q : ''}${r._src && !r._rest ? ' · payé en partie' : ''}${r._rest ? ' · reste payé' : ''}${by === 'cash' ? ' · 💶 espèces' : by === 'bank' ? ' · 🏦 virement' : ''}`, a: all ? repTotal(r) : repNet(r) + bPartsBack(r), rep: s }); }); // un seul portefeuille : tout ce que le client a payé, les pièces sont comptées quand tu les paies
+    ev.push({ d: repPaidOn(r), k: 3, kind: 'client', by, label: esc(s.client || s.type || 'Client Réparo'), note: `${s.client ? s.type || 'Réparo' : 'Réparo'}${q > 1 ? ' ×' + q : ''}${!r._rest && repRest(s) ? ' · payé en partie' : ''}${r._rest ? ' · reste payé' : ''}${by === 'cash' ? ` · 💶 ${r._part ? 'part en ' : ''}espèces` : by === 'bank' ? ` · 🏦 ${r._part ? 'part en ' : ''}virement` : ''}`, a: all ? repTotal(r) : repNet(r) + bPartsBack(r), rep: s }); }); // un seul portefeuille : tout ce que le client a payé, les pièces sont comptées quand tu les paies
   bRows().filter((r) => r.cash).forEach((r) => ev.push({ d: r.date, k: 1, kind: 'pro', label: esc(r.nm), note: `${BCAT[r.cat].l} · payé par carte (${r.A.short || bBank(r.bank)})`, a: r.amount, bk: r }));
   ev.forEach((e) => { if (!isDate(e.d)) e.d = ''; });
   ev.sort((x, y) => x.d.localeCompare(y.d) || x.k - y.k);
@@ -2582,19 +2608,19 @@ function repCats(r) {
 }
 // Chiffres d'une liste de prestations payées (dates de paiement)
 function repStats(list) {
-  const o = { net: 0, ca: 0, parts: 0, n: 0, np: list.filter((r) => !r._rest).length, ko: 0, sav: 0, combo: 0, units: 0, cats: {}, days: new Map(), weeks: new Map(), wd: WDS.map(() => ({ net: 0, n: 0, days: 0 })), big: null };
+  const o = { net: 0, ca: 0, parts: 0, n: 0, np: list.filter((r) => !r._more).length, ko: 0, sav: 0, combo: 0, units: 0, cats: {}, days: new Map(), weeks: new Map(), wd: WDS.map(() => ({ net: 0, n: 0, days: 0 })), big: null };
   list.forEach((r) => {
     const q = repQty(r), t = repTotal(r), net = repNet(r), d = repPaidOn(r), cs = repCats(r), src = r._src || r, tf = repTotal(src);
     o.net += net; o.ca += t; o.parts += num(r.partsCost); o.n += q;
-    if (r.result === 'ko' && !r._rest) o.ko++;
+    if (r.result === 'ko' && !r._more) o.ko++;
     if (cs[0] === 'sav') o.sav += q;
     if (tf > 0) o.units += q;
-    if (cs.length > 1 && !r._rest) o.combo++;
+    if (cs.length > 1 && !r._more) o.combo++;
     const ws = sum(cs, (k) => REP_W[k] || 25) || 1;
     cs.forEach((k) => { const c = o.cats[k] || (o.cats[k] = { n: 0, net: 0, ca: 0, units: 0 }), sh = (REP_W[k] || 25) / ws; c.n += q; c.net += net * sh; c.ca += t * sh; if (tf > 0) c.units += q; });
     const add = (m, k) => { const x = m.get(k) || { d: k, net: 0, n: 0 }; x.net += net; x.n += q; m.set(k, x); };
     if (isDate(d)) { add(o.days, d); add(o.weeks, weekStart(d)); }
-    if (!r._rest && (!o.big || tf > repTotal(o.big))) o.big = src;
+    if (!r._more && (!o.big || tf > repTotal(o.big))) o.big = src;
   });
   o.days.forEach((x) => { const w = o.wd[weekday(x.d)]; w.net += x.net; w.n += x.n; w.days++; });
   o.nDays = o.days.size;
@@ -2696,9 +2722,9 @@ function daysHtml() {
   const line = (cls, label, v) => `<div><span><i class="${cls}"></i>${label}</span><b class="${v < -0.004 ? 'neg' : 'pos'}">${eurS(v)}</b></div>`;
   const dayHtml = (r) => {
     const F = FD[r.d] || [], fs = fuelSum(F);
-    const t = r.a + r.b, bits = [r.n ? plural(r.n, 'réparation') : r.reps.some((x) => !x._rest) ? 'garantie' : r.reps.length ? 'reste d’une réparation' : '', r.ns ? plural(r.ns, 'vente') : '', F.length ? `⛽ ${fs.unk === fs.n ? kmTxt(fs.km) : '≈ ' + eur2(fs.eur)}` : ''].filter(Boolean).join(' · ');
+    const t = r.a + r.b, bits = [r.n ? plural(r.n, 'réparation') : r.reps.some((x) => !x._more) ? 'garantie' : r.reps.length ? 'reste d’une réparation' : '', r.ns ? plural(r.ns, 'vente') : '', F.length ? `⛽ ${fs.unk === fs.n ? kmTxt(fs.km) : '≈ ' + eur2(fs.eur)}` : ''].filter(Boolean).join(' · ');
     return `<details class="day ${r === best ? 'best' : ''}"><summary><span class="dd">${cap1(r.title)}${r === best ? ' · meilleur jour' : ''}<small>${bits}</small></span><span class="dv ${t < -0.004 ? 'neg' : 'pos'}">${eurS(t)}</span></summary><div class="dl">
-      ${r.reps.map((x) => line('k1', `${esc(x.type || 'Réparation')}${repQty(x) > 1 ? ` ×${repQty(x)}` : ''}${x.client ? ` · ${esc(x.client)}` : ''}${x.result === 'ko' && !x._rest ? ' · échec' : ''}${x._rest ? ' · reste payé' : x._src ? ' · payé en partie' : ''}${num(x.partsCost) ? ` · pièces ${eur(num(x.partsCost))}` : ''}`, repNet(x))).join('')}
+      ${r.reps.map((x) => line('k1', `${esc(x.type || 'Réparation')}${repQty(x) > 1 ? ` ×${repQty(x)}` : ''}${x.client ? ` · ${esc(x.client)}` : ''}${x.result === 'ko' && !x._more ? ' · échec' : ''}${x._rest ? ' · reste payé' : repRest(x._src || x) ? ' · payé en partie' : ''}${x._part ? (x._by === 'cash' ? ' · part en espèces' : ' · part en virement') : ''}${num(x.partsCost) ? ` · pièces ${eur(num(x.partsCost))}` : ''}`, repNet(x))).join('')}
       ${r.sales.map((i) => line('k2', `${esc(i.ref || '')} ${esc(i.model || '')} · vendu ${eur(num(i.sellPrice))}`, profit(i))).join('')}
       ${F.map((x) => `<div><span><i class="kf"></i>⛽ ${esc(fuelName(x))} · ${kmTxt(x.km)} · ${lTxt(fuelL(x))} (pas retiré)</span><b class="muted">${num(x.px) > 0 ? eur2(fuelEur(x)) : '—'}</b></div>`).join('')}
     </div></details>`;
@@ -2717,7 +2743,7 @@ function reparoHtml() {
   const R = repPayRows(), open = all.filter((r) => repStage(r).k !== 'ok');
   const cur = thisMonth(), Rm = R.filter((r) => repPaidOn(r).slice(0, 7) === cur);
   const nb = sum(R, repQty), ca = sum(R, repTotal), parts = sum(R, (r) => num(r.partsCost)), net = ca - parts;
-  const unpaid = sum(all.filter((r) => !repPaid(r)), repTotal) + sum(all, restOwed), ko = R.filter((r) => r.result === 'ko' && !r._rest).length;
+  const unpaid = sum(all.filter((r) => !repPaid(r)), repTotal) + sum(all, restOwed), ko = R.filter((r) => r.result === 'ko' && !r._more).length;
   const head = `<div class="ttl-row"><div><div class="eyebrow">Prestations de réparation</div><h1 class="h1">Réparo</h1></div></div>`;
   if (!all.length) return head + `<section class="card"><p style="margin:0">Aucune prestation pour l’instant. Ajoute tes réparations dans l’onglet Atelier.</p></section>`;
   // Période des stats : ce mois-ci, le mois dernier ou depuis le début (date de paiement)
@@ -5016,7 +5042,7 @@ function dayRecap(D) {
   const got = S.repairs.filter((r) => r.picked !== false && r.gotDate === D);
   const pay = repPayRows().filter((x) => (x._rest ? x.restPaid : repPaidOn(x)) === D && repTotal(x) > 0).map((x) => {
     const s = x._src || x, ex = repByOf(x), sn = B.length ? seen(x) : false;
-    return { x, s, a: repTotal(x), by: ex || (sn ? 'bank' : ''), seen: sn, rest: !!x._rest, nm: s.client || s.type || 'Client Réparo', t: `${s.type || 'Réparo'}${repQty(s) > 1 ? ' ×' + repQty(s) : ''}${x._rest ? ' · reste payé' : x._src ? ' · payé en partie' : ''}` };
+    return { x, s, a: repTotal(x), by: ex || (sn ? 'bank' : ''), seen: sn, rest: !!x._rest, nm: s.client || s.type || 'Client Réparo', t: `${s.type || 'Réparo'}${repQty(s) > 1 ? ' ×' + repQty(s) : ''}${x._rest ? ' · reste payé' : repRest(s) ? ' · payé en partie' : ''}${x._part ? (x._by === 'cash' ? ' · part en espèces' : ' · part en virement') : ''}` };
   });
   const saleSeen = (i) => B.some((r) => r.sale && r.sale.id === i.id), buySeen = (i) => B.some((r) => r.match && r.match.id === i.id);
   const sales = S.items.filter((i) => !i.example && !isCancelled(i) && isPaid(i) && paidOn(i) === D && !isShipSale(i.sellChannel) && num(i.sellPrice) > 0)
@@ -5799,12 +5825,14 @@ function openRep(id, copyOf, forC) {
       <div id="r-sec-ret" class="sub">${dateF('r-retDate', 'Rendu le', isDate(v.returnDate) ? v.returnDate : today())}</div></div></div>
       ${sw('r-paid', paid, 'Argent reçu', 'L’argent entre dans la caisse à cette date')}
       <div id="r-sec-paid" class="sub">${dateF('r-paidDate', 'Payé le', isDate(v.paidDate) ? v.paidDate : r && repPaid(r) ? v.date : today())}
-        <div class="field"><span class="lbl">Payé en</span>${radios('r-how', PAY_OPTS, src ? 'auto' : repByOf(v) || 'auto')}<small class="hint">« Je ne sais plus » : je regarde sur tes comptes, et sinon c’est compté en espèces.</small></div>
+        <div class="field"><span class="lbl">Payé en</span>${radios('r-how', PAY_OPTS_MIX, src ? 'auto' : v.payBy === 'mix' ? 'mix' : repByOf(v) || 'auto')}<small class="hint">« Je ne sais plus » : je regarde sur tes comptes, et sinon c’est compté en espèces.</small></div>
+        ${payMixF('r-how', src ? null : v.payBy === 'mix' ? v.payCash : null)}
         ${sw('r-part', repRest(v) > 0, '💶 Il ne m’a pas tout payé', 'Il te doit encore une partie : note combien et pour quand')}
         <div id="r-sec-part" class="sub">${moneyF('r-rest', 'Il me doit encore', repRest(v) || null)}${dueF('r-restBy', 'Il doit me payer le reste le', v.restBy)}
           ${sw('r-restok', isDate(v.restPaid), 'Il a payé le reste', 'Le reste entre dans la caisse à cette date')}
           <div id="r-sec-restok" class="sub">${dateF('r-restPaid', 'Reste reçu le', isDate(v.restPaid) ? v.restPaid : today())}
-            <div class="field"><span class="lbl">Reste payé en</span>${radios('r-rhow', PAY_OPTS, src ? 'auto' : repByOf({ _rest: true, _src: v }) || 'auto')}</div></div></div></div>
+            <div class="field"><span class="lbl">Reste payé en</span>${radios('r-rhow', PAY_OPTS_MIX, src ? 'auto' : v.restPayBy === 'mix' ? 'mix' : repByOf({ _rest: true, _src: v }) || 'auto')}</div>
+            ${payMixF('r-rhow', src ? null : v.restPayBy === 'mix' ? v.restCash : null)}</div></div></div>
       ${v.picked === false || !r ? sw('r-loanask', !!v.loanAsk && !src, '🎮 Il veut une manette de prêt', 'Tu la lui donnes en récupérant sa manette') : ''}
       ${sw('r-loan', !!v.loan && !src, '🎮 Manette de prêt donnée', 'Le client a ta manette de prêt : décoche quand il te l’a rendue')}
     </div>
@@ -5827,6 +5855,7 @@ function repSections() {
   $('#r-sec-done').hidden = !d.checked; $('#r-wrap-ret').hidden = !d.checked;
   $('#r-sec-ret').hidden = !$('#r-ret').checked; $('#r-sec-paid').hidden = !$('#r-paid').checked;
   const pt = $('#r-part'); if (pt) { $('#r-sec-part').hidden = !pt.checked; $('#r-sec-restok').hidden = !$('#r-restok').checked; }
+  ['r-how', 'r-rhow'].forEach((n) => { const m = $(`#${n}-mix`); if (m) m.hidden = radioVal(n) !== 'mix'; });
 }
 function repPreview() {
   const el = $('#r-prev'), tot = $('#r-total'); if (!el || !tot) return;
@@ -6001,9 +6030,12 @@ const ACT = {
       if (got && !isDate(rp)) return fieldErr('r-restPaid', 'Date requise.');
       if (got && rp < r.paidDate) return fieldErr('r-restPaid', 'Avant son premier paiement ?');
       Object.assign(r, { rest: Math.round(x * 100) / 100, restBy: by }); if (got) r.restPaid = rp; else drop.push('restPaid');
-      const rh = got ? radioVal('r-rhow') : ''; if (rh === 'cash' || rh === 'bank') r.restPayBy = rh; else drop.push('restPayBy');
-    } else drop.push('rest', 'restBy', 'restPaid', 'restPayBy');
-    const how = paid ? radioVal('r-how') : ''; if (how === 'cash' || how === 'bank') r.payBy = how; else drop.push('payBy');
+      const rh = got ? payHowVal('r-rhow', r.rest) : ''; if (rh === null) return;
+      Object.assign(r, payPatch('restPayBy', rh)); if (!r.restPayBy) drop.push('restPayBy'); if (r.restPayBy !== 'mix') drop.push('restCash');
+    } else drop.push('rest', 'restBy', 'restPaid', 'restPayBy', 'restCash');
+    // Payé avec les deux : la part en espèces ne peut pas dépasser ce qu'il a payé ce jour-là (sans le reste dû)
+    const how = paid ? payHowVal('r-how', Math.max(0, num(r.total) - (paid && $('#r-part').checked ? num(r.rest) : 0))) : ''; if (how === null) return;
+    Object.assign(r, payPatch('payBy', how)); if (!r.payBy) drop.push('payBy'); if (r.payBy !== 'mix') drop.push('payCash');
     // Les deux boutons « Enregistrer » sont bloqués pendant l'enregistrement : jamais deux fiches pour un seul geste
     const sb = $$('#sheet-root [data-act="rep-save"]'); if (sb.some((b) => b.disabled)) return;
     sb.forEach((b) => { b.disabled = true; });
@@ -6337,7 +6369,7 @@ function bAuto(r) {
 const bFrom = () => (isDate(S.settings.bankFrom) ? S.settings.bankFrom : '');
 const bOn = () => S.settings.bankCash !== false && !!bFrom() && !!(S.bank && (S.bank.sessions || []).length);
 // Pièces payées par carte : comptées à l'achat (banque). Sur une réparation payée après la date de départ, elles ne sont pas retirées une 2e fois.
-const bPartsBack = (r) => (bOn() && !r._rest && repPaidOn(r) >= bFrom() ? num(r.partsCost) : 0);
+const bPartsBack = (r) => (bOn() && !r._more && repPaidOn(r) >= bFrom() ? num(r.partsCost) : 0);
 const bNear = (a, b) => Math.abs(Math.abs(a) - Math.abs(b)) <= Math.max(0.5, Math.abs(a) * 0.01);
 const bByDate = (x, y) => x.date.localeCompare(y.date) || x.id.localeCompare(y.id);
 // Petits groupes (2 ou 3 virements) dont la somme fait le montant cherché
@@ -6606,7 +6638,7 @@ const CASH_A = { bank: 'Espèces', short: 'Espèces', label: 'dans ta poche', ke
 let CMEMO = { k: '' };
 function cashRows() {
   const B = bRows(); if (!B.length) return [];
-  const sig = S.repairs.map((r) => `${r.id}${r.paid}${r.paidDate}${r.payBy || ''}${r.total}${r.rest || ''}${r.restPaid || ''}${r.restPayBy || ''}`).join('|');
+  const sig = S.repairs.map((r) => `${r.id}${r.paid}${r.paidDate}${r.payBy || ''}${r.total}${r.rest || ''}${r.restPaid || ''}${r.restPayBy || ''}${r.payCash ?? ''}/${r.restCash ?? ''}`).join('|');
   const k = [BMEMO.k, sig, today()].join('#');
   if (CMEMO.k === k) return CMEMO.rows;
   const S0 = B[B.length - 1].date, T = today(), out = [];
@@ -6649,7 +6681,7 @@ function cashBox() {
   const ev = cashEvents().filter((e) => e.d > C.at || (e.d === C.at && !seen.has(e.id)));
   return { v: Math.round((+C.v + sum(ev, (e) => e.a)) * 100) / 100, ev, C, inn: sum(ev.filter((e) => e.a > 0), (e) => e.a), out: sum(ev.filter((e) => e.a < 0), (e) => -e.a) };
 }
-const cashMsg = (by) => { const c = by === 'cash' && cashBox(); return c ? ` · 💶 espèces ${eur(c.v)}` : ''; };
+const cashMsg = (by) => { const m = payMix(by), c = (by === 'cash' || m) && cashBox(); return `${m ? ` · ${eur(m.c)} en espèces et ${eur(m.b)} par virement` : ''}${c ? ` · 💶 espèces ${eur(c.v)}` : ''}`; };
 function cashEvTxt(e) {
   const r = e.r, i = e.i;
   if (e.k === 'rep') return [`${r.nm}${r.rep.type && r.nm !== r.rep.type ? ` · ${r.rep.type}` : ''}`, `${dShort(e.d)} · ${r.rest ? 'reste payé ' : ''}${r.by === 'cash' ? 'en espèces' : 'pas vu sur tes comptes'}`];
@@ -6669,6 +6701,13 @@ function repMethod(x) {
 // Sur la fiche d'une réparation : comment elle a été payée, et si un virement annoncé n'arrive pas
 function repPayHow(s, rest) {
   const by = rest ? s.restPayBy : s.payBy, d = rest ? s.restPaid : repPaidOn(s);
+  if (by === 'mix') {
+    const P = repPayRows().filter((x) => (x._src || x).id === s.id && !!x._rest === !!rest), c = P.find((x) => x._by === 'cash'), b = P.find((x) => x._by === 'bank');
+    if (!c || !b) return c ? ' en espèces' : ' par virement';
+    const B = bRows(); if (B.length) cashRows();
+    const seen = !B.length || !isDate(d) || d < CMEMO.S0 || CMEMO.bankK.has(repPayKey(b)) || dayDiff(d, today()) < 3;
+    return ` · ${eur(repTotal(c))} en espèces et ${eur(repTotal(b))} par virement${seen ? '' : ' (🏦 virement pas encore vu sur tes comptes)'}`;
+  }
   const B = bRows(); cashRows();
   if (!B.length || !isDate(d) || d < CMEMO.S0) return by === 'cash' ? ' en espèces' : by === 'bank' ? ' par virement' : '';
   const seen = CMEMO.bankK.has(`${s.id}:${rest ? 1 : 0}`);
@@ -7209,10 +7248,12 @@ function openCashBox() {
 }
 // « Comment il t'a payé ? » : espèces ou virement, au moment d'encaisser
 function payAsk(r, amount, run) {
-  S.payRun = run;
+  S.payRun = run; S.payAmt = Math.round(num(amount) * 100) / 100;
   openSheet({ kind: 'payby', id: r.id, title: `${r.client || 'Le client'} t’a payé ${eur(amount)}`, body: `
     <p class="fs-t" style="margin-top:0">Comment ?</p>
     <div class="pay-by"><button class="btn primary" data-act="pay-by" data-v="cash">💶 En espèces</button><button class="btn primary" data-act="pay-by" data-v="bank">🏦 Virement, Wero ou carte</button></div>
+    <button class="btn pay-both" data-act="pay-mix" aria-expanded="false">💶 + 🏦 Les deux</button>
+    <div id="pm-box" class="pm-box" hidden>${moneyF('pm-cash', 'Combien en espèces ?', null)}<p class="hint" id="pm-rest" style="margin:0 0 12px;font-weight:700">🏦 Le reste par virement.</p><button class="btn primary" data-act="pay-by" data-v="mix" style="width:100%">Valider</button></div>
     <p class="hint" style="margin:10px 0 0">Espèces : ajouté à ta cagnotte d’espèces. Virement : je le retrouve sur tes comptes.</p>
     <button class="lnk" data-act="pay-by" data-v="auto" style="margin-top:10px">Je ne sais plus : regarde sur mes comptes</button>`,
     foot: `<button class="btn grow" data-act="close">Annuler</button>` });
@@ -7268,7 +7309,16 @@ const BANK_ACT = {
     closeSheet();
     await repFast(r.id, { [k]: v }, () => `${r.client || 'Réparo'} : payé ${v === 'cash' ? 'en espèces' : 'par virement'}${cashMsg(v)}`);
   },
-  'pay-by': async (a) => { const run = S.payRun; S.payRun = null; closeSheet(); if (run) await run(a.dataset.v === 'auto' ? '' : a.dataset.v); },
+  'pay-by': async (a) => {
+    let v = a.dataset.v === 'auto' ? '' : a.dataset.v;
+    // « Les deux » : la part en espèces écrite, le reste par virement
+    if (v === 'mix') { clearErrs(); const T = S.payAmt || 0, c = parseNum(val('pm-cash'));
+      if (c == null || c < 0) return fieldErr('pm-cash', 'Écris combien il t’a donné en espèces.');
+      if (c > T + 0.004) return fieldErr('pm-cash', `C’est plus que ${eur(T)}.`);
+      v = c <= 0.004 ? 'bank' : c >= T - 0.004 ? 'cash' : `mix:${Math.round(c * 100) / 100}:${Math.round((T - c) * 100) / 100}`; }
+    const run = S.payRun; S.payRun = null; closeSheet(); if (run) await run(v);
+  },
+  'pay-mix': (a) => { const b = $('#pm-box'); if (!b) return; b.hidden = false; a.setAttribute('aria-expanded', 'true'); a.hidden = true; const i = $('#pm-cash'); if (i) i.focus(); },
   'bank-quick': (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; bankTag(r.id, a.dataset.c, { always: !BAMBIG.test(bText(r)) }); },
   'bank-pick': (a) => { if (!S.btx) return; S.btx.cat = a.dataset.c; $$('#bk-cats button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === S.btx.cat))); const w = $('#bk-noted-w'); if (w) { const r = bRows().find((x) => x.id === S.btx.id); w.hidden = !(BCAT[S.btx.cat].pro && r && r.amount < 0); } },
   'bank-tx-save': async (a) => {
@@ -7342,6 +7392,7 @@ function bind() {
     if (/^d-(name|phone|addr|city|total)$/.test(e.target.id) || e.target.id === 'x-total' || e.target.id === 'sp-total') e.target.dataset.touched = '1';
     if (e.target.id === 'x-time') xpSync();
     if (e.target.id === 'r-client' || e.target.id === 'd-name') cliSuggest(e.target.id === 'd-name' ? 'd' : 'r');
+    if (e.target.id === 'pm-cash') { const h = $('#pm-rest'), c = parseNum(e.target.value), T = S.payAmt || 0; if (h) h.textContent = c != null && c >= 0 && c <= T + 0.004 ? `🏦 ${eur(Math.max(0, T - c))} par virement.` : '🏦 Le reste par virement.'; }
     if (e.target.id === 'r-total') e.target.dataset.touched = '1'; if (/^r-(qty|price|parts|total|rest)$/.test(e.target.id)) repPreview(); if (/^p-(rest|by)$/.test(e.target.id)) partPrev(); if (e.target.id === 'ad-title') adCount(); });
   document.addEventListener('change', (e) => {
     { const m = (e.target.name || '').match(/^(d|r|p)-meet$/); if (m && PLACE[m[1]]) { PLACE[m[1]].meet = e.target.value === 'meet'; PLACE[m[1]].autoMeet = false; placeShow(m[1]); } }
@@ -7362,6 +7413,7 @@ function bind() {
     if (e.target.id === 'd-type') { e.target.dataset.touched = '1'; const f = $('#d-j2-f'); if (f) f.hidden = !isDriftType(e.target.value.trim()); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, e.target.value.trim(), Number(val('d-j2')) || 0)); }
     if (e.target.id === 'r-picked') repSections();
     if (['r-done', 'r-ret', 'r-paid', 'r-part', 'r-restok'].includes(e.target.id)) { repSections(); repPreview(); }
+    if (e.target.name === 'r-how' || e.target.name === 'r-rhow') { repSections(); if (radioVal(e.target.name) === 'mix') { const c = $(`#${e.target.name}-cash`); if (c && !c.value) c.focus(); } }
     if (e.target.id === 'p-by') partPrev();
     if (e.target.id === 'ad-ref') {
       LS.set('adRef', e.target.checked);
