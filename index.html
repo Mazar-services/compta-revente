@@ -823,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '0188ee403275';
+const APP_VERSION = '3f3453c35bda';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -4897,7 +4897,7 @@ function clientGroups() {
     const f = (k) => (g.reps.find((r) => String(r[k] || '').trim()) || {})[k] || '';
     const ad = g.reps.find((r) => String(r.address || '').trim()) || {};
     const x = g.k === 'x'; // sans prénom ni numéro : des gens différents, pas d'adresse commune
-    return Object.assign(g, { name: f('client'), phone: x ? '' : f('phone'), address: x ? '' : ad.address || '', city: x ? '' : ad.city || f('city'), last: repTs(g.reps[0]),
+    return Object.assign(g, { name: f('client'), phone: x ? '' : f('phone'), address: x ? '' : ad.address || '', city: x ? '' : ad.city || f('city'), adRep: x ? null : ad.id ? ad : null, last: repTs(g.reps[0]),
       first: g.reps.map((r) => [r.gotDate, r.date, String(r.createdAt || '').slice(0, 10)].filter(isDate).sort()[0] || '').filter(Boolean).sort()[0] || '',
       np: g.reps.length, paid: sum(g.reps, repPaidAmt), owe: sum(g.reps.filter((r) => repStage(r).k === 'pay'), repTotal) + sum(g.reps, restOwed) /* ce qu'il doit vraiment : rendu pas payé, ou reste dû */, open: g.reps.filter((r) => !['ok', 'pay', 'due'].includes(repStage(r).k)).length });
   });
@@ -4929,16 +4929,18 @@ function clientsHtml() {
   return `<div class="cli-search"><input id="cli-q" class="inp" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Prénom, numéro, ville ou réparation" aria-label="Chercher un client" value="${esc(S.cliQ || '')}"></div>
     <section class="card"><div class="card-h"><h2 class="sec">👥 Tes clients</h2><span class="muted" id="cli-n" style="font-size:12.5px">${cliCount(F, L)}</span></div><div id="cli-list">${cliList(F)}</div></section>`;
 }
+// Ses infos rassemblées de toutes ses fiches (la plus récente peut ne pas avoir son numéro ou son adresse)
+const cliWho = (g) => ({ ...cliOf(g.adRep || g.reps[0]), client: g.name, phone: g.phone, city: g.city });
 // La page d'un client : ses infos, tout ce qu'il t'a confié, et « Nouvelle réparation » avec ses infos déjà remplies
 function cliPage(g) {
-  const top = g.reps.find((r) => String(r.client || '').trim()) || g.reps[0], tel = telNum(g.phone);
+  const tel = telNum(g.phone);
   const todo = g.reps.filter((r) => repStage(r).k !== 'ok'); // en cours, à rendre, à payer, reste dû : en haut
   const where = [g.address, g.city].filter(Boolean).join(', ');
   return `<button class="lnk cli-back" data-act="cli-back">← Tous les clients</button>
     <section class="card cli-head"><div class="cli-hh"><span class="cli-av lg" aria-hidden="true">${cliInit(g)}</span><div class="cli-id"><h2 class="sec">${esc(cliName(g))}</h2>
       <small>${[g.phone ? (tel ? `<a href="tel:${esc(tel)}">📞 ${esc(g.phone)}</a>` : `📞 ${esc(g.phone)}`) : '', where ? `📍 ${esc(where)}` : ''].filter(Boolean).join(' · ')}</small></div></div>
       <p class="cli-sum">${g.first ? `Client depuis le ${dShort(g.first)} · ` : ''}${plural(g.np, 'réparation')}${g.paid ? ` · <b>${eur(g.paid)}</b> payés` : ''}${g.owe ? ` · <b class="neg">doit encore ${eur(g.owe)}</b>` : ''}</p>
-      ${g.k !== 'x' ? `<div class="btns"><button class="btn primary grow" data-act="rep-more" data-id="${esc(top.id)}">➕ Nouvelle réparation</button>${smsBtn(top, 'btn', '💬 SMS')}</div>` : ''}</section>
+      ${g.k !== 'x' ? `<div class="btns"><button class="btn primary grow" data-act="cli-new" data-k="${esc(g.k)}">➕ Nouvelle réparation</button>${smsBtn(g, 'btn', '💬 SMS')}</div>` : ''}</section>
     <section class="card"><div class="card-h"><h2 class="sec">${g.k === 'x' ? 'Réparations sans prénom' : 'Ses réparations'}</h2><span class="muted" style="font-size:12.5px">${todo.length ? 'à faire en haut' : 'la plus récente en haut'}</span></div>${[...todo, ...g.reps.filter((r) => !todo.includes(r))].map(repHistRow).join('')}</section>`;
 }
 
@@ -5978,6 +5980,7 @@ const ACT = {
   'at-tab': (a) => { S.atTab = a.dataset.v === 'clients' ? 'clients' : 'cours'; S.atCli = null; renderAtelier(); window.scrollTo(0, 0); },
   'at-clients': () => { S.atTab = 'clients'; S.atCli = null; setView('atelier'); window.scrollTo(0, 0); },
   'cli-open': (a) => { S.atCli = a.dataset.k; S.atCliIds = null; renderAtelier(); window.scrollTo(0, 0); },
+  'cli-new': (a) => { const g = clientGroups().find((x) => x.k === a.dataset.k); if (g && g.k !== 'x') openRep(null, null, cliWho(g)); },
   'cli-back': () => { S.atCli = null; S.atCliIds = null; renderAtelier(); window.scrollTo(0, 0); },
   add: () => openForm('new'),
   settings: () => openSettings(),
