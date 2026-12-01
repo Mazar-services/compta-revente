@@ -823,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '3f3453c35bda';
+const APP_VERSION = '1a8a06b38cb5';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -2822,6 +2822,7 @@ function repTypes() {
   const m = new Map();
   S.repairs.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).forEach((r) => { if (r.type) m.set(r.type, num(r.unitPrice)); });
   if (!m.size) m.set('Joystick drift (manette PS5)', 15);
+  m.forEach((v, t) => m.set(t, svcNow(t, v)));
   return m;
 }
 
@@ -3377,8 +3378,8 @@ function openAd(id, focus) {
 function adCount() { const el = $('#ad-tn'), t = $('#ad-title'); if (el && t) el.textContent = `(${t.value.length} caractères)`; }
 
 /* ---------- Tournée : demandes clients, ordre de passage (semaine : boucle Crolles → Crolles ; week-end : Saint-Égrève → Crolles), messages prêts ---------- */
-const TOUR_DEF = { from: 'Saint-Égrève', to: 'Crolles', start: '19:45', end: '21:00', wdFrom: 'Crolles', wdTo: 'Crolles', wdStart: '18:00', wdEnd: '21:00', wd2: true, midStart: '12:00', midEnd: '14:00', apStart: '15:00', apEnd: '17:00', send: 'sms', ocrLeft: true, msgs: {}, stop: 7, loans: 1, autoLate: true, formUrl: '', ntfy: '', fuelL100: 6, fuelPx: '', slowDays: 2, pj2: 40,
-  services: 'Joystick drift (manette PS5) : 25 € la manette\nJoystick drift (manette Xbox) : 25 € (mêmes tarifs que PS5)\nJoysticks à effet Hall (plus jamais de drift) : 45 € la manette\nManette PS5 : 25 € (bouton, gâchette, port de charge, batterie : à partir de 20 €)\nPS5 nettoyage simple : 40 € (poussière, ventilateur)\nPS5 nettoyage liquide métal : 80 € (surchauffe, bruit, nettoyage complet)\nHDMI PS5 : 75 € (port HDMI remplacé)\nTéléphone (batterie, écran, vitre arrière) : sur devis\nDiagnostic : gratuit si tu répares, 15 € sinon', p1: 25, p2: 50, delai: '24-48 h', garantie: '30 jours' };
+const TOUR_DEF = { from: 'Saint-Égrève', to: 'Crolles', start: '19:45', end: '21:00', wdFrom: 'Crolles', wdTo: 'Crolles', wdStart: '18:00', wdEnd: '21:00', wd2: true, midStart: '12:00', midEnd: '14:00', apStart: '15:00', apEnd: '17:00', send: 'sms', ocrLeft: true, msgs: {}, stop: 7, loans: 1, autoLate: true, formUrl: '', ntfy: '', fuelL100: 6, fuelPx: '', slowDays: 2, pj2: 35,
+  services: 'Joystick drift (manette PS5) : 30 € la manette, 35 € si les 2 joysticks\nJoystick drift (manette Xbox) : 30 € (mêmes tarifs que PS5)\nJoysticks à effet Hall (plus jamais de drift) : 45 € la manette\nManette PS5 : 25 € (bouton, gâchette, port de charge, batterie : à partir de 20 €)\nPS5 nettoyage simple : 40 € (poussière, ventilateur)\nPS5 nettoyage liquide métal : 80 € (surchauffe, bruit, nettoyage complet)\nHDMI PS5 : 75 € (port HDMI remplacé)\nTéléphone (batterie, écran, vitre arrière) : sur devis\nDiagnostic : gratuit si tu répares, 15 € sinon', p1: 30, p2: 50, delai: '24-48 h', garantie: '30 jours' };
 // Ancien tarif dégressif (20 € la manette à partir de la 3e) : retiré même d'une liste de prix enregistrée avant
 const OLD_DRIFT = ' (50 € les deux, 20 € la manette à partir de la 3e)';
 const tourCfg = () => { const c = { ...TOUR_DEF, ...(S.settings.tour || {}) }; if (typeof c.services === 'string' && c.services.includes(OLD_DRIFT)) c.services = c.services.split(OLD_DRIFT).join(' la manette'); return c; };
@@ -3633,10 +3634,12 @@ function repPhrase(list) {
 const telKey = (p) => String(p || '').replace(/\D/g, '').replace(/^33/, '0');
 const sameCli = (a, b) => a.id === b.id || (!!telKey(a.phone) && telKey(a.phone) === telKey(b.phone)) || (!!norm(a.client) && norm(a.client) === norm(b.client));
 const cliItems = (st, s, kind) => st.filter((x) => x.key === s.key && sameCli(x.r, s.r) && (kind === 'eta' || kind === 'late' || x.kind === s.kind));
-// Drift : une manette où tu changes les 2 joysticks coûte « pj2 » (40 €) au lieu du tarif d'une manette (25 €)
+// Drift : une manette où tu changes les 2 joysticks coûte « pj2 » (35 €) au lieu du tarif d'une manette (30 €)
 // Supplément mémorisé sur la fiche (j2x) : une fiche faite à l'ancien tarif (35 €, donc +10 €) garde son prix quand on décoche
 // Un capuchon de joystick n'est pas un drift (pas de module à changer) : son propre prix
 const isDriftType = (t) => !t || (/drift|joystick/i.test(t) && !/hall|capuchon/i.test(t));
+// Drift de ta liste de prix : toujours ton prix actuel par manette (Réglages), jamais l'ancien prix d'une fiche
+const svcNow = (t, v) => { const p1 = num(tourCfg().p1); return p1 > 0 && isDriftType(t) && services().some((s) => s.name === t) ? p1 : v; };
 const j2Price = () => { const v = num(tourCfg().pj2); return v > 0 ? v : TOUR_DEF.pj2; };
 const j2Extra = () => Math.max(0, j2Price() - num(tourCfg().p1));
 const j2Of = (r) => Math.min(repQty(r), Math.max(0, parseInt(r && r.j2, 10) || 0));
@@ -4951,7 +4954,7 @@ function spPresets() {
   const m = new Map();
   S.repairs.filter((r) => r.sp && r.type).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || '')).forEach((r) => { if (!m.has(r.type)) m.set(r.type, num(r.unitPrice)); });
   SP_DEF.forEach(([t, v]) => { if (!m.has(t)) m.set(t, v); });
-  return [...m.entries()].slice(0, 6);
+  return [...m.entries()].slice(0, 6).map(([t, v]) => [t, svcNow(t, v)]);
 }
 function spUnit(t) {
   const P = new Map(spPresets()); if (P.has(t)) return P.get(t);
@@ -5083,7 +5086,7 @@ async function xpSave(a) {
   if (!now && t && !isHM(t)) return fieldErr('x-time', 'Heure invalide.');
   if (!now && !client && !phone) return fieldErr('x-name', 'Indique au moins le prénom ou le numéro.');
   if (total == null || total < 0) return fieldErr('x-total', 'Indique le prix.');
-  const base = { type, qty, unitPrice: num(T.get(type)) || (old ? num(old.unitPrice) : num(tourCfg().p1)), total, client, phone, note: val('x-note').trim(), xp: 1, fix: null, planSlot: '', j2, ...(j2 ? { j2x: j2Extra() } : {}) };
+  const base = { type, qty, unitPrice: (old && old.type === type && num(old.unitPrice)) || num(T.get(type)) || num(tourCfg().p1), total, client, phone, note: val('x-note').trim(), xp: 1, fix: null, planSlot: '', j2, ...(j2 ? { j2x: j2Extra() } : {}) };
   const how = now ? radioVal('x-how') : '';
   const r = now ? { ...base, picked: true, gotDate: D, done: true, result: 'ok', date: D, returned: true, returnDate: D, paid: true, paidDate: D, planDate: '', xpT: '', xpAl: 0, ...(how === 'cash' || how === 'bank' ? { payBy: how } : {}) }
     : { ...base, picked: false, gotDate: '', done: false, result: '', date: D, returned: false, returnDate: '', paid: false, paidDate: '', planDate: D, xpT: t || '', xpAl: t && $('#x-al').checked ? 1 : 0 };
@@ -5898,7 +5901,7 @@ function openRep(id, copyOf, forC) {
     ${who && who.client ? `<p class="hint" style="margin:0 0 4px">Infos de ${esc(who.client)} reprises (téléphone, adresse, lieu). Choisis la réparation : elle aura sa propre fiche, rendue et payée à part.</p>` : ''}
     <div class="field"><label for="r-type">Type de prestation</label><input id="r-type" class="inp" list="dl-rep" autocomplete="off" value="${esc(v.type)}" placeholder="ex. Joystick drift, nettoyage, HDMI…"><datalist id="dl-rep">${[...T.keys()].map((t) => `<option value="${esc(t)}">`).join('')}</datalist>${errSlot('r-type')}</div>
     <div class="row2"><div class="field"><label for="r-qty">Nombre</label><span class="selw" style="display:block"><select id="r-qty" class="inp">${[1, 2, 3, 4, 5, 6, 8, 10].map((n) => `<option value="${n}" ${n === repQty(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>${moneyF('r-price', 'Prix par unité', v.unitPrice)}</div>
-    ${moneyF('r-total', 'Prix total payé par le client', r ? repTotal(r) : src ? repQty(src) * num(src.unitPrice) : v.unitPrice, 'Modifie-le si tu as fait un prix (ex. 35 € les deux au lieu de 40 €)')}
+    ${moneyF('r-total', 'Prix total payé par le client', r ? repTotal(r) : src ? repQty(src) * num(src.unitPrice) : v.unitPrice, 'Modifie-le si tu as fait un prix spécial')}
     <div class="fs"><p class="fs-t">Suivi</p>
       ${sw('r-picked', v.picked !== false, 'Objet récupéré', 'Décoche si tu dois encore passer le chercher (il apparaît alors dans la Tournée)')}
       <div id="r-sec-pick" class="sub">${dateF('r-got', 'Objet récupéré le', isDate(v.gotDate) ? v.gotDate : isDate(v.date) ? v.date : today())}</div>
