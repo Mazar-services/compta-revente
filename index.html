@@ -823,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'f79a251e7b04';
+const APP_VERSION = 'f7f890e8f0f7';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -3794,11 +3794,17 @@ function planRound(G, o) {
   let dep = o.t0, delay = 0;
   if (o.dep0 != null) dep = o.dep0;
   else if (G.some((g) => g.fix != null || g.aft != null)) {
-    // En avance au premier RDV (ou chez un « passer après ») : on part plus tard d'autant, rien d'autre ne bouge
-    const a = sim(o.t0); let k = -1;
-    for (let i = 0; i < G.length; i++) { if (G[i].fix == null && G[i].aft == null) continue; if (a.at[i].wait > 0) { k = i; break; } if (G[i].fix != null) break; }
+    // En avance au premier RDV (ou chez un « passer après ») : on part plus tard d'autant,
+    // sans mettre en retard un client d'avant à qui l'heure a déjà été envoyée (sinon on attend sur place)
+    const a = sim(o.t0); let k = -1, room = Infinity;
+    for (let i = 0; i < G.length; i++) {
+      const g = G[i];
+      if ((g.fix != null || g.aft != null) && a.at[i].wait > 0) { k = i; break; }
+      if (g.fix != null) break;
+      if (g.due != null) room = Math.min(room, Math.max(0, g.due - a.at[i].arr));
+    }
     const j = G.findIndex((g) => g.fix != null), x = j >= 0 ? a.at[j] : null;
-    if (k >= 0) { dep = o.t0 + a.at[k].wait; if (G[k].fix == null) delay = a.at[k].wait; }
+    if (k >= 0) { const sh = Math.min(a.at[k].wait, room); dep = o.t0 + sh; if (G[k].fix == null) delay = sh; }
     else if (x && x.late > 0 && !o.hard) { let adv = x.late; for (let i = 0; i < j; i++) if (G[i].fix == null) adv = Math.min(adv, a.at[i].arr - (G[i].aft != null ? Math.max(o.t0, G[i].aft) : o.t0)); dep = o.t0 - Math.max(0, adv); }
   }
   const byNow = o.now != null && dep < o.now;
@@ -3830,7 +3836,8 @@ function tourStops(D, slot) {
   let groups = [];
   const byK = {}, sentM = LS.get('tourSent', {}) || {};
   all.forEach((s) => {
-    const l = grpKey(s.r), f = s.own != null ? s.own : fixLoc[l];
+    // Un client « passer après » à la même adresse qu'un RDV plus tôt : un arrêt à part, plus tard
+    const l = grpKey(s.r), fl = fixLoc[l], f = s.own != null ? s.own : fl != null && !(s.aft != null && s.aft > fl) ? fl : null;
     s.key = f != null ? `${l}@${f}` : l; s.at = f ?? null;
     if (!byK[s.key]) { byK[s.key] = { k: s.key, fix: s.at, items: [], geo: null }; groups.push(byK[s.key]); }
     const g = byK[s.key]; g.items.push(s); if (!g.geo && s.r.geo && s.r.geo.lat) g.geo = s.r.geo;
@@ -5281,7 +5288,7 @@ function renderTournee() {
     // Heure fixe : l'heure exacte ; un avertissement si l'ordre actuel ne permet pas d'y être
     const fixLine = lateLine ? '' : fx && s.late > 0 ? `<p class="stop-w">⚠ Avec cet ordre tu arrives vers ${hm(s.from)}, ${s.late} min après l’heure fixe. ${stops.optOk ? 'Même le meilleur trajet ne suffit pas : préviens le client ou change un client de tournée.' : 'Touche « Optimiser le trajet ».'}</p>`
       : fx && s.wait >= 5 && s.own != null ? `<p class="stop-i">Tu arrives ${s.wait} min en avance : le temps d’attendre le client.</p>`
-      : s.aft != null && s.wait >= 5 ? `<p class="stop-i">⏳ Tu arrives ${s.wait} min avant ${hm(s.aft)} : ${stops.optOk ? 'le temps qu’il rentre.' : 'touche « Optimiser le trajet » pour passer chez lui plus tard.'}</p>` : '';
+      : s.aft != null && s.wait >= 5 ? `<p class="stop-i">⏳ Tu arrives ${s.wait} min avant ${hm(s.aft)} : ${!stops.optOk ? 'touche « Optimiser le trajet » pour passer chez lui plus tard.' : s.wait >= 30 ? 'tu as le temps de faire autre chose entre les deux.' : 'le temps qu’il rentre.'}</p>` : '';
     const missLine = s.missed != null ? `<p class="stop-w">⏰ RDV de ${hm(s.missed)} passé : envoie-lui une nouvelle heure, ou remets une heure fixe.</p>` : '';
     return `<div class="stop ${pick ? 'pk' : 'rt'}${fx ? ' fx' : ''}${nx ? ' next' : ''}">
       <div class="stop-h"><span class="stop-n">${s.n}</span>${nx ? '<span class="pill st-next">Prochain</span>' : ''}${fx ? `<b class="stop-t">⏰ ${hm(s.at)}</b>${s.own != null ? '<span class="pill st-fix">Heure fixe</span>' : ''}` : `<b class="stop-t">${hm(s.from)} – ${hm(s.to)}</b>${s.aft != null ? `<span class="pill st-fix">⏳ après ${hm(s.aft)}</span>` : ''}`}<span class="pill ${pick ? 'st-attente' : 'st-vendu'}">${pick ? `Récupérer ×${repQty(r)}` : `Rendre ×${repQty(r)} · ${eur(repTotal(r))}`}</span></div>
