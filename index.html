@@ -823,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'bc10e6fd2e0e';
+const APP_VERSION = 'f79a251e7b04';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -3673,11 +3673,21 @@ const stopKind = (r) => (r.picked === false ? 'pick' : 'ret');
 const inRound = (r) => !r.xp && (r.picked === false || (repDone(r) && r.returned === false));
 const isHM = (t) => /^\d{1,2}:\d{2}$/.test(String(t || ''));
 function fixOf(r, D) { const f = r && r.fix; return f && f.d === D && f.k === stopKind(r) && isHM(f.t) ? toMin(f.t) : null; }
+// « Passer après » : r.aft = { d, t, k } comme l'heure fixe. Le client n'est pas là avant cette heure : ce n'est pas un RDV,
+// tu passes chez lui après, au meilleur moment du trajet (même règle : ce jour-là et ce passage-là seulement).
+function aftOf(r, D) { const f = r && r.aft; return f && f.d === D && f.k === stopKind(r) && isHM(f.t) ? toMin(f.t) : null; }
 // La tournée d'une heure fixe : celle dont les horaires la contiennent, sinon la plus proche (à égalité, la suivante)
 function slotForTime(D, m) {
   let best = 'soir', bd = Infinity;
   slotsOf(D).forEach((x) => { const c = dayCfg(D, x), a = toMin(c.start), b = toMin(c.end), d = m < a ? a - m : m > b ? m - b : 0; if (d <= bd) { bd = d; best = x; } });
   return best;
+}
+// La tournée d'un « passer après » : celle où il est (cur) si elle finit assez tard pour passer après cette heure, sinon la suivante qui le permet
+function aftSlot(D, m, cur) {
+  const L = slotsOf(D); let i = L.indexOf(cur);
+  if (i < 0) i = L.indexOf(slotForTime(D, m));
+  while (i < L.length - 1 && toMin(dayCfg(D, L[i]).end) < m + 15) i++;
+  return L[i];
 }
 // Fin réelle d'une tournée : un RDV à heure fixe la prolonge jusqu'à 30 min après lui
 function slotEnd(D, x) {
@@ -3696,6 +3706,14 @@ function fixInfoTxt(D, t) {
   else if (m > b) x += ' La tournée finit un peu plus tard.';
   return x;
 }
+function aftInfoTxt(D, t, sl) {
+  const m = toMin(t), c = dayCfg(D, sl), a = toMin(c.start), b = toMin(c.end);
+  if (D === today() && m <= nowMin()) return '⚠ Cette heure est déjà passée.';
+  if (m <= a) return `Ta tournée ${slotName(D, sl)} commence à ${hm(a)} : c’est déjà après ${hm(m)}.`;
+  return `Il passe dans la tournée ${slotName(D, sl)} (${hm(a)} – ${hm(b)}), après ${hm(m)}, au meilleur moment du trajet. Pas une heure fixe : les autres clients se calent autour.`;
+}
+// Plage annoncée à un client « passer après » : de cette heure à la fin de la tournée
+const plageAft = (D, slot, m) => { const c = dayCfg(D || today(), slot), e = toMin(c.end || '21:00'); return m >= e - 10 ? `après ${hm(m)}` : `entre ${hm(Math.max(m, toMin(c.start)))} et ${hm(e)}`; };
 
 // La tournée où passe un client le jour D : une seule, jamais deux.
 // Heure fixe : la tournée de cette heure. Sinon celle prévue ; si elle est déjà finie (ou si le passage était prévu un jour d'avant), la suivante qui n'est pas finie.
@@ -3756,38 +3774,44 @@ const gpsPos = (maxAge = 60000) => new Promise((ok) => {
 // Les autres clients ne sont jamais vus avant le début de la tournée annoncée.
 function planRound(G, o) {
   const sim = (dep) => {
-    let t = dep, prev = null, drive = 0, wait = 0, late = 0, over = 0, free = o.loan0 == null ? Infinity : o.loan0, lmiss = 0;
+    let t = dep, prev = null, drive = 0, wait = 0, late = 0, over = 0, due = 0, free = o.loan0 == null ? Infinity : o.loan0, lmiss = 0;
     const at = G.map((g) => {
       // Manette de prêt : reprise chez un client à qui tu rends sa manette, donnée à celui qui en veut une
       free += g.lIn || 0; const lm = Math.max(0, (g.lOut || 0) - free); free = Math.max(0, free - (g.lOut || 0)); lmiss += lm;
       const d = o.drive(prev, g.k); drive += d; t += d;
-      let w = 0, l = 0;
-      if (g.fix != null) { if (t < g.fix) w = g.fix - t; else l = t - g.fix; } else if (t < o.t0) w = o.t0 - t;
+      // « Passer après » : jamais avant cette heure (en avance, on attend), mais jamais un retard
+      let w = 0, l = 0; const lo = g.fix == null && g.aft != null ? Math.max(o.t0, g.aft) : o.t0;
+      if (g.fix != null) { if (t < g.fix) w = g.fix - t; else l = t - g.fix; } else if (t < lo) w = lo - t;
       t += w; wait += w; late += l;
       if (g.fix == null && t > o.t1) over += t - o.t1;
+      // Heure déjà envoyée au client : la dépasser compte, pour ne pas le mettre en retard juste pour gagner un peu de route
+      if (g.due != null && t > g.due) due += t - g.due;
       const a = { arr: t, wait: w, late: l, drv: d, prev }; t += o.stop; prev = g.k; return a;
     });
     const back = G.length ? o.drive(prev, null) : 0;
-    return { dep, at, drive: drive + back, wait, late, over, end: t + back, lmiss };
+    return { dep, at, drive: drive + back, wait, late, over, due, end: t + back, lmiss };
   };
-  let dep = o.t0;
-  const j = G.findIndex((g) => g.fix != null);
+  let dep = o.t0, delay = 0;
   if (o.dep0 != null) dep = o.dep0;
-  else if (j >= 0) {
-    const a = sim(o.t0), x = a.at[j];
-    if (x.wait > 0) dep = o.t0 + x.wait;
-    else if (x.late > 0 && !o.hard) { let adv = x.late; for (let i = 0; i < j; i++) if (G[i].fix == null) adv = Math.min(adv, a.at[i].arr - o.t0); dep = o.t0 - Math.max(0, adv); }
+  else if (G.some((g) => g.fix != null || g.aft != null)) {
+    // En avance au premier RDV (ou chez un « passer après ») : on part plus tard d'autant, rien d'autre ne bouge
+    const a = sim(o.t0); let k = -1;
+    for (let i = 0; i < G.length; i++) { if (G[i].fix == null && G[i].aft == null) continue; if (a.at[i].wait > 0) { k = i; break; } if (G[i].fix != null) break; }
+    const j = G.findIndex((g) => g.fix != null), x = j >= 0 ? a.at[j] : null;
+    if (k >= 0) { dep = o.t0 + a.at[k].wait; if (G[k].fix == null) delay = a.at[k].wait; }
+    else if (x && x.late > 0 && !o.hard) { let adv = x.late; for (let i = 0; i < j; i++) if (G[i].fix == null) adv = Math.min(adv, a.at[i].arr - (G[i].aft != null ? Math.max(o.t0, G[i].aft) : o.t0)); dep = o.t0 - Math.max(0, adv); }
   }
   const byNow = o.now != null && dep < o.now;
   const res = sim(byNow ? o.now : dep); res.byNow = byNow;
   // Ce qui compte : le moins de route (essence), puis le moins d'attente ; un RDV manqué compte énormément
   // Arriver chez un client qui veut une manette de prêt sans en avoir une : un aller-retour de plus, à éviter presque à tout prix
-  res.cost = res.drive + 0.5 * res.wait + 60 * res.late + 0.5 * res.over + 120 * (res.lmiss || 0);
+  // Partir plus tard juste pour un « passer après » : un peu mieux vaut voir les autres clients d'abord
+  res.cost = res.drive + 0.5 * res.wait + 0.2 * delay + 60 * res.late + 0.5 * res.over + 2 * res.due + 120 * (res.lmiss || 0);
   return res;
 }
 function tourStops(D, slot) {
   if (!slot || !slotsOf(D).includes(slot)) slot = tourSlot(D);
-  const mk = (r, kind) => { const f = fixOf(r, D), own = f != null && slotForTime(D, f) === slot ? f : null; return { r, kind, own, missed: f != null && own == null ? f : null }; };
+  const mk = (r, kind) => { const f = fixOf(r, D), own = f != null && slotForTime(D, f) === slot ? f : null; return { r, kind, own, missed: f != null && own == null ? f : null, aft: f == null ? aftOf(r, D) : null }; };
   const pick = S.repairs.filter((r) => r.picked === false && !r.xp && effSlot(r, D) === slot).map((r) => mk(tv(r), 'pick'));
   // Il vient le chercher à l'atelier : pas d'arrêt dans la tournée (donc pas d'essence pour le lui rendre)
   const ret = S.repairs.filter((r) => r.picked !== false && !r.xp && !r.atl && repDone(r) && r.returned === false && effSlot(r, D) === slot).map((r) => mk(tv(r), 'ret'));
@@ -3804,12 +3828,14 @@ function tourStops(D, slot) {
   const fixLoc = {};
   all.forEach((s) => { if (s.own != null) { const l = grpKey(s.r); fixLoc[l] = Math.min(fixLoc[l] ?? Infinity, s.own); } });
   let groups = [];
-  const byK = {};
+  const byK = {}, sentM = LS.get('tourSent', {}) || {};
   all.forEach((s) => {
     const l = grpKey(s.r), f = s.own != null ? s.own : fixLoc[l];
     s.key = f != null ? `${l}@${f}` : l; s.at = f ?? null;
     if (!byK[s.key]) { byK[s.key] = { k: s.key, fix: s.at, items: [], geo: null }; groups.push(byK[s.key]); }
     const g = byK[s.key]; g.items.push(s); if (!g.geo && s.r.geo && s.r.geo.lat) g.geo = s.r.geo;
+    if (s.aft != null && g.fix == null) g.aft = Math.max(g.aft ?? 0, s.aft);
+    const v = sentM[`${K}:${s.r.id}:${s.kind}`]; if (v && typeof v === 'object' && v.p != null) g.due = Math.min(g.due ?? Infinity, v.p);
     if (s.kind === 'ret' && s.r.loan) g.lIn = (g.lIn || 0) + 1;
     if (s.kind === 'pick' && s.r.loanAsk && !s.r.loan) g.lOut = (g.lOut || 0) + 1;
   });
@@ -3832,7 +3858,7 @@ function tourStops(D, slot) {
   const P = { t0: lv ? Math.min(toMin(c.start), lv.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive, hard: !!c.weekend, dep0: lv ? lv.t : go, now: D === today() && !lv ? nowMin() : null, loan0: loanFree() };
   // RDV pas encore placé (nouveau, ou heure changée) : mis à l'endroit où il tient le mieux, en attendant « Optimiser »
   const placed = (g) => g.items.some((s) => ord.includes(s.r.id));
-  const loose = groups.filter((g) => g.fix != null && !placed(g)).sort((a, b) => a.fix - b.fix);
+  const loose = groups.filter((g) => (g.fix != null || g.aft != null) && !placed(g)).sort((a, b) => (a.fix ?? a.aft) - (b.fix ?? b.aft));
   if (loose.length) {
     let base = groups.filter((g) => !loose.includes(g));
     loose.forEach((g) => { let best = null, bc = Infinity; for (let p = 0; p <= base.length; p++) { const o = [...base.slice(0, p), g, ...base.slice(p)], cc = planRound(o, P).cost; if (cc < bc - 1e-9) { bc = cc; best = o; } } base = best; });
@@ -3849,7 +3875,7 @@ function tourStops(D, slot) {
       // Venu le chercher à l'atelier : ce n'est pas un arrêt fait, il sort du trajet (pas de trajet fantôme dans les heures des suivants)
       const done = (k) => (opt.ids && opt.ids[k] || []).some(([id, kind]) => { const r = S.repairs.find((x) => x.id === id); return !!r && (kind === 'pick' ? r.picked !== false : r.returned !== false && !r.atl); });
       // (tournée en cours : on repart du dernier arrêt fait, donc les arrêts faits ne comptent plus)
-      full = seq.filter((k) => byK[k] || (!lv && done(k))).map((k) => byK[k] || { k, fix: (opt.fix || {})[k] ?? null, ghost: true });
+      full = seq.filter((k) => byK[k] || (!lv && done(k))).map((k) => byK[k] || { k, fix: (opt.fix || {})[k] ?? null, aft: (opt.aft || {})[k] ?? null, ghost: true });
     } else state = 'manual';
   }
   if (full.some((g) => g.ghost)) P.now = null; // déjà en route (arrêts faits) : on garde les heures prévues
@@ -4112,8 +4138,9 @@ async function optimizeRound1(auto, tried, quiet) {
     const fx = await geoFixRepairs(todo);
     if (fx.found.length) return optimizeRound1(auto, [...tried, ...todo], quiet);
   }
-  const geoG = G.filter((g) => g.geo), fixNoGeo = G.filter((g) => !g.geo && g.fix != null), freeNoGeo = G.filter((g) => !g.geo && g.fix == null);
-  const fixed = G.some((g) => g.fix != null), loanTight = G.reduce((n, g) => n + (g.lOut || 0), 0) > loanFree();
+  const tw = (g) => g.fix != null || g.aft != null;
+  const geoG = G.filter((g) => g.geo), fixNoGeo = G.filter((g) => !g.geo && tw(g)), freeNoGeo = G.filter((g) => !g.geo && !tw(g));
+  const fixed = G.some((g) => g.fix != null), after = G.some((g) => g.aft != null), loanTight = G.reduce((n, g) => n + (g.lOut || 0), 0) > loanFree();
   if (!geoG.length) { if (!auto) toast('Vérifie le lieu des clients (bouton « Trouver ce lieu ») pour optimiser', 'bad'); return; }
   if (!auto) toast('Calcul du meilleur trajet…');
   // Départ : le dernier arrêt fait (ou ta position) si la tournée est en cours, sinon le point de départ des réglages
@@ -4130,21 +4157,21 @@ async function optimizeRound1(auto, tried, quiet) {
   const P = { t0: live ? Math.min(toMin(c.start), live.t) : go ?? toMin(c.start), t1: toMin(c.end), stop: stopMin, drive: (a, b) => mat[a == null ? 0 : ix[a]][b == null ? N + 1 : ix[b]], hard: !!c.weekend, dep0: live ? live.t : go, now: D === today() && !live ? nowMin() : null, loan0: loanFree() };
   // Sans heure fixe : le moins de route possible. Avec : les RDV tenus, puis le moins de route et d'attente.
   // Manette de prêt à reprendre chez un client avant d'en donner une : cet ordre-là compte aussi.
-  const order = fixed || loanTight ? bestOrderTW(ng + fixNoGeo.length, (o) => planRound([...o.map((i) => L[i]), ...freeNoGeo], P).cost) : bestOrder(m, ng).map((i) => i - 1);
+  const order = fixed || after || loanTight ? bestOrderTW(ng + fixNoGeo.length, (o) => planRound([...o.map((i) => L[i]), ...freeNoGeo], P).cost) : bestOrder(m, ng).map((i) => i - 1);
   const seqG = [...order.map((i) => L[i]), ...freeNoGeo];
   const plan = planRound(seqG, P);
   const OR = LS.get('tourOrd', {}), OT = LS.get('tourOpt', {});
   OR[K] = seqG.flatMap((g) => g.items.map((x) => x.r.id));
-  const fixK = {}, idsK = {}; G.forEach((g) => { if (g.fix != null) fixK[g.k] = g.fix; idsK[g.k] = g.items.map((x) => [x.r.id, x.kind]); });
-  OT[K] = { keys, mat, ng, seq: seqG.map((g) => g.k), fix: fixK, ids: idsK, min: Math.round(plan.drive), real, live: live ? { t: live.t } : null, from: live ? null : fromKey(K, c) };
+  const fixK = {}, aftK = {}, idsK = {}; G.forEach((g) => { if (g.fix != null) fixK[g.k] = g.fix; if (g.aft != null) aftK[g.k] = g.aft; idsK[g.k] = g.items.map((x) => [x.r.id, x.kind]); });
+  OT[K] = { keys, mat, ng, seq: seqG.map((g) => g.k), fix: fixK, aft: aftK, ids: idsK, min: Math.round(plan.drive), real, live: live ? { t: live.t } : null, from: live ? null : fromKey(K, c) };
   // On ne garde que les tournées récentes
   const old = addDays(today(), -3); [OR, OT].forEach((o) => Object.keys(o).forEach((k) => { if (k.slice(0, 10) < old) delete o[k]; }));
   LS.set('tourOrd', OR); LS.set('tourOpt', OT);
   renderTournee();
   if (quiet) return { plan, real };
   const st = tourStops(D, slot), lateG = st.groups.filter((g) => g.fix != null && g.late > 0), nFix = st.groups.filter((g) => g.fix != null).length;
-  const who = (g) => g.items.map((x) => x.r.client || 'client').join(', ');
-  toast(`Trajet optimisé${live ? ` depuis ${live.label || 'ton dernier arrêt'}` : ''} : environ ${Math.round(plan.drive)} min de route${real ? '' : ' (estimation)'}${fixed && !live ? ` · départ ${hm(st.dep)}` : ''}${nFix ? (lateG.length ? ` · ⚠ impossible d’être pile à l’heure chez ${lateG.map(who).join(', ')}` : ` · ${nFix > 1 ? 'RDV tenus' : 'RDV tenu'}`) : ''}${freeNoGeo.length ? ` · ${plural(freeNoGeo.length, 'lieu', 'lieux')} non vérifié(s) mis à la fin` : ''}`, lateG.length ? 'bad' : undefined);
+  const who = (g) => g.items.map((x) => x.r.client || 'client').join(', '), aftG = st.groups.filter((g) => g.aft != null);
+  toast(`Trajet optimisé${live ? ` depuis ${live.label || 'ton dernier arrêt'}` : ''} : environ ${Math.round(plan.drive)} min de route${real ? '' : ' (estimation)'}${(fixed || after) && !live ? ` · départ ${hm(st.dep)}` : ''}${aftG.length ? ` · ${aftG.map((g) => `${who(g)} après ${hm(g.aft)}`).join(', ')}` : ''}${nFix ? (lateG.length ? ` · ⚠ impossible d’être pile à l’heure chez ${lateG.map(who).join(', ')}` : ` · ${nFix > 1 ? 'RDV tenus' : 'RDV tenu'}`) : ''}${freeNoGeo.length ? ` · ${plural(freeNoGeo.length, 'lieu', 'lieux')} non vérifié(s) mis à la fin` : ''}`, lateG.length ? 'bad' : undefined);
   // Tournée commencée (ou départ dans moins de 30 min) : un client qui va attendre plus que l'heure annoncée est prévenu tout de suite
   if (D === today() && nowMin() >= st.dep - 30) setTimeout(() => lateCheck(D, slot, true), 400);
 }
@@ -4544,7 +4571,7 @@ async function startChanged(D, slot, msg) {
 // Heure de départ changée : heures recalculées (l'ordre aussi s'il y a un RDV à heure fixe), et retards repérés
 async function goChanged(D, slot, msg) {
   const st = tourStops(D, slot);
-  if (st.groups.some((g) => g.fix != null)) { await optIdle(); await optimizeRound(true, true); }
+  if (st.groups.some((g) => g.fix != null || g.aft != null)) { await optIdle(); await optimizeRound(true, true); }
   renderTournee(); toast(msg);
   if (D === today()) setTimeout(() => lateCheck(D, slot, true), 300);
 }
@@ -4660,7 +4687,7 @@ async function ocrImages(files, onProg, dbg) {
 }
 
 // Une manette réparée part dans la prochaine tournée, celle annoncée au client dans le message « prête »
-function readyPlan() { const [D, sl] = nextRound(); return { planDate: D, planSlot: sl === 'soir' ? '' : sl, fix: null }; }
+function readyPlan() { const [D, sl] = nextRound(); return { planDate: D, planSlot: sl === 'soir' ? '' : sl, fix: null, aft: null }; }
 const firstName = (r) => (r.client || '').split(/\s+/)[0] || '';
 // Textes des messages : modifiables dans les réglages. Les mots entre accolades sont remplacés pour chaque client.
 const MSG_DEF = {
@@ -4694,7 +4721,7 @@ function tourMsg(kind, r, s, list) {
   if (ko) kind = 'retko';
   const fill = (t, quand, plage2, cren) => String(t).replace(/\{(\w+)\}/g, (m, k) => ({ salut: hi, prenom: nm, objet: w.ta, Objet: w.Ta, la: w.la, est: w.sont, reparee: w.rep, prete: w.pret, lieu: lieuTxt(r), quand, plage: plage2, creneau: cren, prix: amt, garantie: c.garantie, repare: repPhrase(list), suivi: fuQuestion(list), reste: eur(sum(list, restOwed)), date: isDate(r.restBy) ? dayWord(r.restBy) : '' }[k] ?? m)).replace(/ {2,}/g, ' ').replace(/ ([.,])/g, '$1').replace(/([^.])\.\.(?!\.)/g, '$1.'); // « le 28 nov.. » → « le 28 nov. »
   const tpl = (k) => ((c.msgs || {})[k] || '').trim() || MSG_DEF[k];
-  if (kind === 'confirm') { const D = isDate(r.planDate) ? r.planDate : today(), f = fixOf(r, D); if (f != null) return fill(tpl('confirm'), dayWord(D), `à ${hm(f)}`, `à ${hm(f)}`); return fill(tpl('confirm'), momentTxt(D, r.planSlot), plage(D, r.planSlot), plage(D, r.planSlot)); }
+  if (kind === 'confirm') { const D = isDate(r.planDate) ? r.planDate : today(), f = fixOf(r, D); if (f != null) return fill(tpl('confirm'), dayWord(D), `à ${hm(f)}`, `à ${hm(f)}`); const af = aftOf(r, D), pa = af != null ? plageAft(D, r.planSlot, af) : plage(D, r.planSlot); return fill(tpl('confirm'), momentTxt(D, r.planSlot), pa, pa); }
   if (kind === 'ready') { const [nD, nS] = nextRound(); return fill(tpl('ready'), momentTxt(nD, nS), plage(nD, nS), plage(nD, nS)); }
   if (kind === 'slowd') return fill(tpl('slowd'), 'demain', '', '');
   if (kind === 'rest' || kind === 'restl') return fill(tpl(kind), '', '', '');
@@ -5253,10 +5280,11 @@ function renderTournee() {
     const lateLine = s.lateBy > 0 ? `<p class="stop-w">⚠ Tu arrives vers ${hm(s.from)} alors que tu as annoncé ${esc(s.ann)}. Touche « Prévenir du retard ».</p>` : '';
     // Heure fixe : l'heure exacte ; un avertissement si l'ordre actuel ne permet pas d'y être
     const fixLine = lateLine ? '' : fx && s.late > 0 ? `<p class="stop-w">⚠ Avec cet ordre tu arrives vers ${hm(s.from)}, ${s.late} min après l’heure fixe. ${stops.optOk ? 'Même le meilleur trajet ne suffit pas : préviens le client ou change un client de tournée.' : 'Touche « Optimiser le trajet ».'}</p>`
-      : fx && s.wait >= 5 && s.own != null ? `<p class="stop-i">Tu arrives ${s.wait} min en avance : le temps d’attendre le client.</p>` : '';
+      : fx && s.wait >= 5 && s.own != null ? `<p class="stop-i">Tu arrives ${s.wait} min en avance : le temps d’attendre le client.</p>`
+      : s.aft != null && s.wait >= 5 ? `<p class="stop-i">⏳ Tu arrives ${s.wait} min avant ${hm(s.aft)} : ${stops.optOk ? 'le temps qu’il rentre.' : 'touche « Optimiser le trajet » pour passer chez lui plus tard.'}</p>` : '';
     const missLine = s.missed != null ? `<p class="stop-w">⏰ RDV de ${hm(s.missed)} passé : envoie-lui une nouvelle heure, ou remets une heure fixe.</p>` : '';
     return `<div class="stop ${pick ? 'pk' : 'rt'}${fx ? ' fx' : ''}${nx ? ' next' : ''}">
-      <div class="stop-h"><span class="stop-n">${s.n}</span>${nx ? '<span class="pill st-next">Prochain</span>' : ''}${fx ? `<b class="stop-t">⏰ ${hm(s.at)}</b>${s.own != null ? '<span class="pill st-fix">Heure fixe</span>' : ''}` : `<b class="stop-t">${hm(s.from)} – ${hm(s.to)}</b>`}<span class="pill ${pick ? 'st-attente' : 'st-vendu'}">${pick ? `Récupérer ×${repQty(r)}` : `Rendre ×${repQty(r)} · ${eur(repTotal(r))}`}</span></div>
+      <div class="stop-h"><span class="stop-n">${s.n}</span>${nx ? '<span class="pill st-next">Prochain</span>' : ''}${fx ? `<b class="stop-t">⏰ ${hm(s.at)}</b>${s.own != null ? '<span class="pill st-fix">Heure fixe</span>' : ''}` : `<b class="stop-t">${hm(s.from)} – ${hm(s.to)}</b>${s.aft != null ? `<span class="pill st-fix">⏳ après ${hm(s.aft)}</span>` : ''}`}<span class="pill ${pick ? 'st-attente' : 'st-vendu'}">${pick ? `Récupérer ×${repQty(r)}` : `Rendre ×${repQty(r)} · ${eur(repTotal(r))}`}</span></div>
       ${lateLine}${fixLine}${missLine}
       <div class="stop-m"><b>${esc(r.client || 'Client')}</b>${r.phone ? ` · <a href="tel:${esc(r.phone.replace(/\s/g, ''))}">${esc(r.phone)}</a>` : ''}<br>
         ${adr ? `<a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener">${r.geo ? '📍 ' : ''}${esc(adr)}</a>${r.meet ? ` <small class="muted">· RDV : ${esc(lieuTxt(r))}</small>` : ''}${r.geo ? '' : ` <button class="chip warn" data-act="geo-fix" data-id="${esc(r.id)}">📍 Trouver ce lieu</button>`}` : '<span class="neg">Adresse manquante : touche Modifier</span>'}${cityRank(r.city) === 50 && r.city ? ' <small class="muted">(commune hors trajet : placée à la fin)</small>' : ''}
@@ -5274,7 +5302,7 @@ function renderTournee() {
         ${!pick && r.result !== 'ko' ? `<button class="btn sm" data-act="tour-msg" data-k="ready" data-id="${esc(r.id)}">${(LS.get('readySent', {}) || {})[r.id] ? 'Réparé prévenu ✓' : '📩 C’est réparé'}</button>` : ''}
         ${pick ? `<button class="btn sm primary grow" data-act="rep-pick" data-id="${esc(r.id)}">Récupéré</button>` : `<button class="btn sm" data-act="part-open" data-id="${esc(r.id)}">💶 Pas tout payé</button><button class="btn sm primary grow" data-act="rep-retpay" data-id="${esc(r.id)}">Rendu + payé</button><button class="btn sm" data-act="rep-atlpay" data-id="${esc(r.id)}">${atlBtnTxt(r)}</button>`}
       </div>
-      <div class="stop-mv"><span class="muted">Passer à :</span>${moveTargets(D, slot).map(([v, l]) => `<button class="chip" data-act="${v === 'demain' ? 'tour-later' : 'tour-move'}" data-s="${v}" data-id="${esc(r.id)}">${l}</button>`).join('')}<button class="chip" data-act="fix-open" data-id="${esc(r.id)}" aria-pressed="${s.own != null}">⏰ ${s.own != null ? hm(s.own) : 'Heure fixe'}</button></div>
+      <div class="stop-mv"><span class="muted">Passer à :</span>${moveTargets(D, slot).map(([v, l]) => `<button class="chip" data-act="${v === 'demain' ? 'tour-later' : 'tour-move'}" data-s="${v}" data-id="${esc(r.id)}">${l}</button>`).join('')}<button class="chip" data-act="fix-open" data-id="${esc(r.id)}" aria-pressed="${s.own != null}">⏰ ${s.own != null ? hm(s.own) : 'Heure fixe'}</button><button class="chip" data-act="aft-open" data-id="${esc(r.id)}" aria-pressed="${s.aft != null}">⏳ ${s.aft != null ? 'Après ' + hm(s.aft) : 'Passer après…'}</button></div>
       <details class="stop-more"><summary>Plus</summary><div class="stop-a">
         ${pick ? '' : `<button class="btn sm" data-act="rep-ret" data-id="${esc(r.id)}">Rendu, pas encore payé</button>`}
         <button class="btn sm" data-act="tour-mv" data-d="-1" data-id="${esc(r.id)}">↑ Monter</button><button class="btn sm" data-act="tour-mv" data-d="1" data-id="${esc(r.id)}">↓ Descendre</button>
@@ -5295,8 +5323,8 @@ function renderTournee() {
       ${(() => { const W = stops.filter((s) => s.kind === 'pick' && s.r.loanAsk && !s.r.loan), H = W.filter((s) => s.loanFrom === 'home'), M = W.filter((s) => s.loanMiss), nm = (L) => andList([...new Set(L.map((s) => s.r.client || 'un client'))]);
         return (H.length && !lv ? `<p class="tour-loan">🎮 Avant de partir : prends ${H.length > 1 ? `${H.length} manettes de prêt` : 'ta manette de prêt'} (pour ${esc(nm(H))}).</p>` : '')
           + (M.length ? `<p class="stop-w">⚠ 🎮 Pas de manette de prêt pour ${esc(nm(M))} : regarde ${M.length > 1 ? 'leurs arrêts' : 'son arrêt'}.</p>` : ''); })()}
-      ${lv ? '' : `<div class="tour-dep"><label for="t-dep">🕒 Je pars à</label><input id="t-dep" class="inp" type="time" step="300" value="${hhmm(stops.dep)}">${(() => { const f0 = stops.groups.find((g) => g.fix != null);
-        return stops.byNow ? '<small>au plus tôt : il est déjà cette heure-là</small>' : stops.go != null ? '<small>ton heure</small>' : f0 && stops.dep !== toMin(c.start) ? `<small>calé sur le RDV de ${hm(f0.fix)}</small>` : '<small>heure prévue</small>'; })()}${stops.go != null ? '<button class="chip" data-act="tour-go-reset">Remettre l’heure prévue</button>' : ''}</div>
+      ${lv ? '' : `<div class="tour-dep"><label for="t-dep">🕒 Je pars à</label><input id="t-dep" class="inp" type="time" step="300" value="${hhmm(stops.dep)}">${(() => { const f0 = stops.groups.find((g) => g.fix != null || g.aft != null);
+        return stops.byNow ? '<small>au plus tôt : il est déjà cette heure-là</small>' : stops.go != null ? '<small>ton heure</small>' : f0 && stops.dep !== toMin(c.start) ? `<small>${f0.fix != null ? `calé sur le RDV de ${hm(f0.fix)}` : `calé sur « après ${hm(f0.aft)} »`}</small>` : '<small>heure prévue</small>'; })()}${stops.go != null ? '<button class="chip" data-act="tour-go-reset">Remettre l’heure prévue</button>' : ''}</div>
       <div class="tour-dep"><span>📍 Je pars de</span><button class="chip" data-act="tour-from">${esc(fromLabel(K, c))} ✎</button>${fromOf(K) ? `<small>pour cette tournée seulement</small><button class="chip" data-act="tour-from-reset">Remettre ${esc(c.from)}</button>` : ''}</div>`}
       ${isT ? (() => { const g = stops.groups[0], r = g.items[0].r, adr = [r.address, r.city].filter(Boolean).join(', ');
         return `<div class="tour-next"><div class="nx"><small>Prochain arrêt</small><b>${esc([...new Set(g.items.map((x) => x.r.client || 'Client'))].join(', '))}</b> · ${g.fix != null && g.late <= 0 ? `⏰ ${hm(g.fix)}` : `vers ${hm(g.arr)}`}${adr ? `<small>${esc(adr)}</small>` : ''}</div><a class="btn primary" href="${esc(wazeUrl(r))}" target="_blank" rel="noopener">🚗 Y aller avec Waze</a></div>`; })() : ''}
@@ -5346,7 +5374,7 @@ function openDemande() {
     <div class="field" id="d-j2-f" ${isDriftType(last) ? '' : 'hidden'}><label for="d-j2">Les 2 joysticks à changer sur</label><span class="selw" style="display:block"><select id="d-j2" class="inp">${j2Opts(6, 0)}</select></span><small class="hint">${eur(j2Price())} la manette où les 2 joysticks driftent (au lieu de ${eur(num(tourCfg().p1))}).</small></div>
     <label class="sw"><span class="sw-t"><b>🎮 Il veut une manette de prêt</b><small id="d-loanh">${esc(loanHint())}</small></span><input type="checkbox" id="d-loan" role="switch"><span class="sw-ui" aria-hidden="true"></span></label>
     <div class="field"><span class="lbl">Passage</span>${radios('d-when', whenOpts(), whenOpts()[0][0], whenOpts().length > 4 ? 'opts seg3' : 'opts seg2')}</div>
-    <div class="field"><label for="d-fix">Heure fixe <span class="opt-l">(facultatif)</span></label><input id="d-fix" class="inp" type="time" step="300">${errSlot('d-fix')}<small class="hint" id="d-fixinfo">${FIX_HINT}</small></div>
+    <div class="field"><label for="d-fix">Heure <span class="opt-l">(facultatif)</span></label>${radios('d-fixk', [['fix', '⏰ Heure fixe'], ['aft', '⏳ Passer après']], 'fix', 'opts seg2')}<input id="d-fix" class="inp" type="time" step="300">${errSlot('d-fix')}<small class="hint" id="d-fixinfo">${FIX_HINT}</small></div>
     ${textF('d-note', 'Note <span class="opt-l">(facultatif)</span>', '', 'ex. urgent, manette blanche, mineur : n° parent')}
     <p class="hint">« Ajouter et envoyer » enregistre le client et ouvre le message de confirmation (passage annoncé avec la plage de la tournée choisie) : un seul geste.</p>`,
     foot: `<button class="btn" data-act="dem-save">Ajouter</button><button class="btn primary grow" data-act="dem-save" data-send="1">Ajouter et envoyer</button>` });
@@ -5355,13 +5383,15 @@ function openDemande() {
 // Sous la case « manette de prêt » : en reste-t-il une chez toi ?
 const loanHint = () => { const f = loanFree(); return f ? `Tu en as ${f > 1 ? f : 'une'} chez toi : la tournée te rappelle de la prendre en partant.` : `⚠ ${loanWhere().replace(/^./, (c) => c.toUpperCase())} : la tournée passe d’abord la reprendre si c’est sur le trajet, sinon elle te prévient.`; };
 const FIX_HINT = 'Seulement si le client doit te voir à une heure précise : il passe à cette heure-là et les autres clients se calent autour.';
+const AFT_HINT = 'Le client n’est pas là avant cette heure : tu passes après, au meilleur moment du trajet (pas une heure fixe).';
 // Heure fixe tapée : on coche la tournée de cette heure (le jour reste celui choisi) et on explique où il passe
 function demFixSync() {
-  const t = val('d-fix'), info = $('#d-fixinfo'); if (!info) return;
-  if (!isHM(t)) { info.textContent = FIX_HINT; return; }
-  const D = /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), sl = slotForTime(D, toMin(t));
+  const t = val('d-fix'), info = $('#d-fixinfo'), aft = radioVal('d-fixk') === 'aft'; if (!info) return;
+  if (!isHM(t)) { info.textContent = aft ? AFT_HINT : FIX_HINT; return; }
+  const D = /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), cur = (radioVal('d-when').match(/midi|aprem/) || ['soir'])[0];
+  const sl = aft ? aftSlot(D, toMin(t), cur) : slotForTime(D, toMin(t));
   const x = $(`input[name="d-when"][value="${D === today() ? sl : sl === 'soir' ? 'demain' : 'demain-' + sl}"]`); if (x) x.checked = true;
-  info.textContent = fixInfoTxt(D, t);
+  info.textContent = aft ? aftInfoTxt(D, t, sl) : fixInfoTxt(D, t);
 }
 async function demShot(inp) {
   const st = $('#d-shot-st'), files = [...inp.files]; inp.value = '';
@@ -5415,11 +5445,12 @@ async function demSave(a) {
   if (!r.address) return fieldErr('d-addr', 'Adresse ou lieu nécessaire pour passer chez le client.');
   if (!r.geo && !a.dataset.force) { a.dataset.force = '1'; $('#d-gst').innerHTML = '<span class="neg">Lieu pas vérifié : touche « Trouver le lieu », ou touche encore le bouton pour enregistrer quand même.</span>'; return; }
   if (total < 0) return fieldErr('d-total', 'Montant négatif impossible.');
-  const ft = val('d-fix');
+  const ft = val('d-fix'), fAft = radioVal('d-fixk') === 'aft';
   if (ft) {
     if (!isHM(ft)) return fieldErr('d-fix', 'Heure invalide.');
-    if (r.planDate === today() && toMin(ft) <= nowMin()) return fieldErr('d-fix', 'Cette heure est déjà passée : choisis demain, ou une heure plus tard.');
-    const sl = slotForTime(r.planDate, toMin(ft)); r.planSlot = sl === 'soir' ? '' : sl; r.fix = { d: r.planDate, t: ft, k: 'pick' };
+    if (r.planDate === today() && toMin(ft) <= nowMin()) return fieldErr('d-fix', fAft ? 'Cette heure est déjà passée : laisse la case vide.' : 'Cette heure est déjà passée : choisis demain, ou une heure plus tard.');
+    if (fAft) { const sl = aftSlot(r.planDate, toMin(ft), r.planSlot || 'soir'); r.planSlot = sl === 'soir' ? '' : sl; r.aft = { d: r.planDate, t: ft, k: 'pick' }; }
+    else { const sl = slotForTime(r.planDate, toMin(ft)); r.planSlot = sl === 'soir' ? '' : sl; r.fix = { d: r.planDate, t: ft, k: 'pick' }; }
   }
   a.disabled = true;
   const ok = await write(() => addRepair({ ...r, createdAt: new Date().toISOString() }));
@@ -5427,8 +5458,8 @@ async function demSave(a) {
   if (ok) {
     closeSheet(); S.tourDay = r.planDate === today() ? 'ce-soir' : 'demain'; S.tourSlot = r.planSlot || (twoRounds(r.planDate) ? 'soir' : null); S.tourSlotUser = false;
     if (S.view !== 'tournee') setView('tournee'); else renderTournee();
-    if (a.dataset.send) { sendMsg(tourMsg('confirm', r), r.phone); } else toast(r.fix ? `${r.client || 'Client'} ajouté : RDV ${dayWord(r.planDate)} à ${hm(toMin(r.fix.t))}, les autres clients se calent autour` : `${r.client || 'Client'} ajouté à la tournée de ${momentTxt(r.planDate, r.planSlot)}`);
-    if (r.fix) autoOpt();
+    if (a.dataset.send) { sendMsg(tourMsg('confirm', r), r.phone); } else toast(r.fix ? `${r.client || 'Client'} ajouté : RDV ${dayWord(r.planDate)} à ${hm(toMin(r.fix.t))}, les autres clients se calent autour` : `${r.client || 'Client'} ajouté à la tournée de ${momentTxt(r.planDate, r.planSlot)}${r.aft ? `, après ${hm(toMin(r.aft.t))}` : ''}`);
+    if (r.fix || r.aft) autoOpt();
   }
 }
 function formScript(topic) {
@@ -5490,6 +5521,21 @@ function openFix(id) {
   fixInfo();
 }
 function fixInfo() { const el = $('#fx-info'); if (!el) return; const t = val('fx-t'); el.textContent = isHM(t) ? fixInfoTxt(radioVal('fx-d') || today(), t) : 'Choisis l’heure : la tournée se recalcule toute seule.'; }
+// « Passer après » : le client n'est pas là avant une heure. Pas un RDV : la tournée le place après, au meilleur moment.
+function openAft(id) {
+  const r = S.repairs.find((x) => x.id === id); if (!r) return;
+  const T = today(), T1 = addDays(T, 1), f = r.aft && r.aft.k === stopKind(r) && [T, T1].includes(r.aft.d) && isHM(r.aft.t) ? r.aft : null;
+  openSheet({ kind: 'aft', id, title: `Passer après · ${r.client || 'Client'}`, body: `
+    <p class="hint" style="margin:0">Le client n’est pas là avant une certaine heure. Ce n’est pas une heure fixe : tu passes chez lui après, au meilleur moment du trajet, et les autres clients se calent autour.</p>
+    <div class="field"><span class="lbl">Jour</span>${radios('af-d', [[T, "Aujourd'hui"], [T1, 'Demain']], f ? f.d : tourDay(), 'opts seg2')}</div>
+    <div class="field"><label for="af-t">Il est là à partir de</label><input id="af-t" class="inp" type="time" step="300" value="${esc(f ? f.t : '')}">${errSlot('af-t')}</div>
+    <p class="hint" id="af-info" style="margin:0"></p>`,
+    foot: `${f ? `<button class="btn" data-act="aft-del" data-id="${esc(id)}">Retirer</button>` : '<button class="btn" data-act="close">Annuler</button>'}<button class="btn primary grow" data-act="aft-save" data-id="${esc(id)}">Enregistrer</button>` });
+  aftInfo();
+}
+// La tournée de départ pour placer un « passer après » : celle affichée (là où est le client), sinon celle de cette heure
+const aftCur = (D) => (D === tourDay() ? tourSlot(D) : null);
+function aftInfo() { const el = $('#af-info'); if (!el) return; const t = val('af-t'), D = radioVal('af-d') || tourDay(); el.textContent = isHM(t) ? aftInfoTxt(D, t, aftSlot(D, toMin(t), aftCur(D))) : 'Choisis l’heure : la tournée se recalcule toute seule.'; }
 let MSG_DRAFT = {};
 function openTourCfg() {
   const c = tourCfg(); MSG_DRAFT = { ...(c.msgs || {}) };
@@ -5569,7 +5615,8 @@ const TOUR_ACT = {
   'tour-move': async (a) => {
     const id = a.dataset.id, sl = a.dataset.s, D = tourDay(), r = S.repairs.find((x) => x.id === id); if (!r) return;
     const hadFix = fixOf(r, D) != null;
-    await repFast(id, { planDate: D, planSlot: sl === 'soir' ? '' : sl, fix: null }, `${r.client || 'Client'} passe à la tournée de ${momentTxt(D, sl)}${hadFix ? ' (heure fixe retirée)' : ''} : pense à lui envoyer l’heure`);
+    const hadAft = aftOf(r, D) != null;
+    await repFast(id, { planDate: D, planSlot: sl === 'soir' ? '' : sl, fix: null, aft: null }, `${r.client || 'Client'} passe à la tournée de ${momentTxt(D, sl)}${hadFix ? ' (heure fixe retirée)' : hadAft ? ' (« passer après » retiré)' : ''} : pense à lui envoyer l’heure`);
   },
   'fix-open': (a) => openFix(a.dataset.id),
   'fix-save': async (a) => {
@@ -5581,12 +5628,29 @@ const TOUR_ACT = {
     const sl = slotForTime(D, toMin(t));
     closeSheet(); dropOrd(id);
     S.tourDay = D === today() ? 'ce-soir' : 'demain'; S.tourSlot = sl; S.tourSlotUser = false;
-    if (await repFast(id, { fix: { d: D, t, k: stopKind(r) }, planDate: D, planSlot: sl === 'soir' ? '' : sl }, `${r.client || 'Client'} : RDV ${dayWord(D)} à ${hm(toMin(t))}, les autres clients se calent autour`)) autoOpt();
+    if (await repFast(id, { fix: { d: D, t, k: stopKind(r) }, aft: null, planDate: D, planSlot: sl === 'soir' ? '' : sl }, `${r.client || 'Client'} : RDV ${dayWord(D)} à ${hm(toMin(t))}, les autres clients se calent autour`)) autoOpt();
   },
   'fix-del': async (a) => {
     const id = a.dataset.id, r = S.repairs.find((x) => x.id === id); if (!r) return;
     closeSheet(); dropOrd(id);
     if (await repFast(id, { fix: null }, `${r.client || 'Client'} : heure fixe retirée`)) autoOpt();
+  },
+  'aft-open': (a) => openAft(a.dataset.id),
+  'aft-save': async (a) => {
+    clearErrs();
+    const id = a.dataset.id, r = S.repairs.find((x) => x.id === id); if (!r) return;
+    const t = val('af-t'), D = radioVal('af-d') || tourDay();
+    if (!isHM(t)) return fieldErr('af-t', 'Choisis l’heure.');
+    if (D === today() && toMin(t) <= nowMin()) return fieldErr('af-t', 'Cette heure est déjà passée : il est déjà là.');
+    const sl = aftSlot(D, toMin(t), aftCur(D));
+    closeSheet(); dropOrd(id);
+    S.tourDay = D === today() ? 'ce-soir' : 'demain'; S.tourSlot = sl; S.tourSlotUser = false;
+    if (await repFast(id, { aft: { d: D, t, k: stopKind(r) }, fix: null, planDate: D, planSlot: sl === 'soir' ? '' : sl }, `${r.client || 'Client'} : passage après ${hm(toMin(t))}, la tournée se recalcule`)) autoOpt();
+  },
+  'aft-del': async (a) => {
+    const id = a.dataset.id, r = S.repairs.find((x) => x.id === id); if (!r) return;
+    closeSheet(); dropOrd(id);
+    if (await repFast(id, { aft: null }, `${r.client || 'Client'} : « passer après » retiré`)) autoOpt();
   },
   'tour-msg': (a) => {
     const r = S.repairs.find((x) => x.id === a.dataset.id), k = a.dataset.k;
@@ -5635,7 +5699,7 @@ const TOUR_ACT = {
     await optIdle(); await optimizeRound(true, true);
     renderTournee(); nextToast(D, slot); lateCheck(D, slot);
   },
-  'tour-later': async (a) => { const id = a.dataset.id, r = S.repairs.find((x) => x.id === id), D1 = addDays(tourDay(), 1), sl = tourSlot(); if (!r) return; const ps = twoRounds(D1) && sl !== 'soir' ? sl : ''; await repFast(id, { planDate: D1, planSlot: ps, fix: null }, `${r.client || 'Client'} reporté à ${momentTxt(D1, ps || 'soir')}`); },
+  'tour-later': async (a) => { const id = a.dataset.id, r = S.repairs.find((x) => x.id === id), D1 = addDays(tourDay(), 1), sl = tourSlot(); if (!r) return; const ps = twoRounds(D1) && sl !== 'soir' ? sl : ''; await repFast(id, { planDate: D1, planSlot: ps, fix: null, aft: null }, `${r.client || 'Client'} reporté à ${momentTxt(D1, ps || 'soir')}`); },
   'tour-mv': (a) => {
     // On déplace l'arrêt entier (tous les clients du même lieu ensemble)
     const D = tourDay(), sl = tourSlot(D), K = roundKey(D, sl), G = tourStops(D, sl).groups.map((g) => g.items.map((s) => s.r.id)), i = G.findIndex((ids) => ids.includes(a.dataset.id)), j = i + Number(a.dataset.d);
@@ -5693,7 +5757,7 @@ const TOUR_ACT = {
     const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return;
     // Il voulait une manette de prêt : elle est notée comme donnée en même temps
     const give = r.loanAsk && !r.loan ? { loanAsk: false, loan: true, loanDate: today() } : {};
-    await stopDone(r.id, () => repFast(r.id, { picked: true, gotDate: today(), date: today(), planDate: '', planSlot: '', fix: null, ...give }, `${r.client || 'Client'} : c’est récupéré, direction l’atelier${give.loan ? ' · 🎮 manette de prêt donnée' : ''}`));
+    await stopDone(r.id, () => repFast(r.id, { picked: true, gotDate: today(), date: today(), planDate: '', planSlot: '', fix: null, aft: null, ...give }, `${r.client || 'Client'} : c’est récupéré, direction l’atelier${give.loan ? ' · 🎮 manette de prêt donnée' : ''}`));
   },
   'rep-loanask': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (r) await repFast(r.id, { loanAsk: false }, `${r.client || 'Client'} : plus besoin de manette de prêt`); },
   'rep-ready': async (a) => {
@@ -7564,6 +7628,7 @@ function bind() {
     if (e.target.id === 'd-paste') demFill();
     if (e.target.id === 'd-fix') demFixSync();
     if (e.target.id === 'fx-t') fixInfo();
+    if (e.target.id === 'af-t') aftInfo();
     { const m = e.target.id.match(/^(d|r|p)-(addr|city)$/); if (m && PLACE[m[1]]) { PLACE[m[1]].geo = null; placeShow(m[1]); if (m[2] === 'city') e.target.dataset.touched = '1'; clearTimeout(placeFind.t); placeFind.t = setTimeout(() => placeFind(m[1], true), 900); } }
     { const m = e.target.id.match(/^(d|r|p)-meettxt$/); if (m && PLACE[m[1]]) { PLACE[m[1]].meetTxt = e.target.value; delete e.target.dataset.auto; } }
     if (/^d-(name|phone|addr|city|total)$/.test(e.target.id) || e.target.id === 'x-total' || e.target.id === 'sp-total') e.target.dataset.touched = '1';
@@ -7574,8 +7639,9 @@ function bind() {
   document.addEventListener('change', (e) => {
     { const m = (e.target.name || '').match(/^(d|r|p)-meet$/); if (m && PLACE[m[1]]) { PLACE[m[1]].meet = e.target.value === 'meet'; PLACE[m[1]].autoMeet = false; placeShow(m[1]); } }
     if (e.target.id === 'd-shot' && e.target.files && e.target.files.length) demShot(e.target);
-    if (e.target.id === 'd-fix' || e.target.name === 'd-when') demFixSync();
+    if (e.target.id === 'd-fix' || e.target.name === 'd-when' || e.target.name === 'd-fixk') demFixSync();
     if (e.target.id === 'fx-t' || e.target.name === 'fx-d') fixInfo();
+    if (e.target.id === 'af-t' || e.target.name === 'af-d') aftInfo();
     if (e.target.id === 't-dep' && isHM(e.target.value)) { const D = tourDay(), slot = tourSlot(D); setGo(roundKey(D, slot), e.target.value); goChanged(D, slot, `Départ à ${hm(toMin(e.target.value))} : heures recalculées`); }
     if (e.target.id === 't-autolate') { const on = e.target.checked; write(() => saveSettingsData({ ...S.settings, tour: { ...(S.settings.tour || {}), autoLate: on } })).then((ok) => { if (!ok) { e.target.checked = !on; return; } toast(on ? 'Retards : le message s’ouvrira tout prêt dès qu’un client risque d’attendre' : 'Retards : seulement l’avertissement sur la fiche du client'); if (on) lateCheck(tourDay(), tourSlot()); }); }
     if (e.target.id === 't-msgk') { const ta = $('#t-msg'), k = e.target.value; MSG_DRAFT[ta.dataset.k] = ta.value; ta.dataset.k = k; ta.value = (MSG_DRAFT[k] || '').trim() || MSG_DEF[k]; }
