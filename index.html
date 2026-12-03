@@ -5138,7 +5138,9 @@ function dayRecap(D) {
   const sales = S.items.filter((i) => !i.example && !isCancelled(i) && isPaid(i) && paidOn(i) === D && !isShipSale(i.sellChannel) && num(i.sellPrice) > 0)
     .map((i) => ({ i, a: num(i.sellPrice) - num(i.sellFees), by: saleSeen(i) ? 'bank' : 'cash', seen: saleSeen(i), nm: bItemNm(i), t: 'Vente en main propre' }));
   const buys = S.items.filter((i) => !i.example && !isCancelled(i) && i.buyDate === D && i.buyMode === 'main_propre' && num(i.buyPrice) > 0 && !buySeen(i))
-    .map((i) => ({ i, a: -num(i.buyPrice), nm: bItemNm(i), t: 'Achat en main propre' }));
+    .map((i) => ({ i, a: -num(i.buyPrice), nm: bItemNm(i), t: 'Achat en main propre' }))
+    // Achats payés en liquide ce jour-là (« Retirer de mes espèces ») : ils sortent aussi des espèces de la journée
+    .concat(cashOuts().filter((c) => c.date === D).map((c) => { const k = CO_CATS.includes(c.cat) ? c.cat : 'autre'; return { a: -Math.round(num(c.amount) * 100) / 100, nm: String(c.note || '').trim() || BCAT[k].l, t: BCAT[k].l }; }));
   const cash = pay.filter((p) => p.by === 'cash').concat(sales.filter((p) => p.by === 'cash')), bank = pay.filter((p) => p.by === 'bank').concat(sales.filter((p) => p.by === 'bank')), unk = pay.filter((p) => !p.by);
   const owed = S.repairs.filter((r) => r.returnDate === D && r.returned !== false && (!repPaid(r) || restOwed(r))).map((r) => ({ r, a: repPaid(r) ? restOwed(r) : repTotal(r) }));
   const cIn = sum(cash, (p) => p.a), cOut = -sum(buys, (p) => p.a);
@@ -6751,7 +6753,8 @@ function cashRows() {
   S.allItems.filter((i) => !i.example && isPaid(i) && !isShipSale(i.sellChannel) && num(i.sellPrice) > 0 && paidOn(i) >= S0 && !saleK.has(i.id)).forEach((i) => {
     mk({ id: 'c:s:' + i.id, date: paidOn(i), amount: Math.round((num(i.sellPrice) - num(i.sellFees)) * 100) / 100, cat: 'ventes', nm: bItemNm(i), info: 'Vente en main propre', sale: i, by: 'auto' });
   });
-  cashOuts().filter((c) => c.date >= S0 && c.date <= T).forEach((c) => {
+  // Notées à la main : gardées même avant le début de ta banque (la cagnotte applique sa propre date de comptage)
+  cashOuts().filter((c) => c.date <= T).forEach((c) => {
     const cat = CO_CATS.includes(c.cat) ? c.cat : 'autre';
     mk({ id: 'c:o:' + c.id, date: c.date, amount: -Math.round(num(c.amount) * 100) / 100, cat, nm: String(c.note || '').trim() || BCAT[cat].l, info: 'Payé en liquide', out: c, by: 'cash' });
   });
@@ -7040,7 +7043,7 @@ function bankProchesLink() {
   return `<section class="card"><button class="bk-pph" data-act="bank-pp-all"><span class="t"><b>👪 Tes proches</b><small>${P.length ? `${plural(P.length, 'personne')} · leurs virements ne comptent pas dans ton budget` : `${plural(G.length, 'personne')} avec qui l’argent part et revient`}</small></span>${ic('right')}</button></section>`;
 }
 const openProches = () => openSheet({ kind: 'bppall', title: '👪 Tes proches', body: bankProchesHtml(true) || '<p class="muted" style="margin:0">Personne pour l’instant.</p>', foot: `<button class="btn grow" data-act="close">Fermer</button>` });
-const ppBack = () => S.sheet && S.sheet.kind === 'bppall';
+const ppBack = () => !!SHEET && SHEET.kind === 'bppall';
 // Comment l'argent a bougé
 function bHow(r) {
   if (r.cashRow) return r.amount > 0 ? 'Reçu en espèces' : 'Payé en liquide';
@@ -7435,10 +7438,10 @@ const BANK_ACT = {
   'bank-pp-no': (a) => { const g = bSuggest()[+a.dataset.i]; if (g) bankPeopleSet(g.c, false).then((ok) => { if (ok && ppBack()) openProches(); }); },
   'bank-pp-yes-cl': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r || !r.cl) return; const ok = await bankPeopleSet(r.cl, true); if (ok) { closeSheet(); toast(`${bFirst(r.cl.nm)} : ses virements ne comptent plus dans ton budget`, 'good'); } },
   'bank-pp-del': async (a) => { const ok = await bankPeopleDel(a.dataset.pid); if (ok) closeSheet(); },
-  'bank-pp-cash': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = S.sheet && S.sheet.kind === 'bpers' ? S.sheet.id : null;
+  'bank-pp-cash': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = SHEET && SHEET.kind === 'bpers' ? SHEET.id : null;
     const ok = await bankTag(r.id, 'proche', { cash: r.amount < 0 ? 'back' : 'given', msg: `Banque · ${r.nm} ${bEur(r.amount)} : ${r.amount < 0 ? 'rendu en espèces' : 'donné en espèces avant'}` });
     if (ok) { if (pid) openBankPerson(pid); else if (ppBack()) openProches(); else closeSheet(); toast(r.amount < 0 ? 'Rendu en espèces : ne compte pas' : 'C’était ton argent : ne compte pas', 'good'); } },
-  'bank-pp-keep': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = S.sheet && S.sheet.kind === 'bpers' ? S.sheet.id : null;
+  'bank-pp-keep': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = SHEET && SHEET.kind === 'bpers' ? SHEET.id : null;
     const ok = await bankTag(r.id, r.amount < 0 ? 'virperso' : 'entree', { msg: `Banque · ${r.nm} ${bEur(r.amount)} : ${r.amount < 0 ? 'pas rendu (dépense)' : 'entrée'}` });
     if (ok) { if (pid) openBankPerson(pid); else if (ppBack()) openProches(); else closeSheet(); toast(r.amount < 0 ? 'Compté dans tes dépenses' : 'Compté dans tes entrées', 'good'); } },
   'bank-untag': async (a) => { const ok = await bankUntag(a.dataset.id); if (ok) closeSheet(); },
