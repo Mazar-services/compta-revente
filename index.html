@@ -655,7 +655,7 @@ tr.click{cursor:pointer}
 .bk-tx{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .bk-tx .e{font-size:18px;text-align:center;line-height:1}
 .bk-tx .t{min-width:0} .bk-tx .t b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bk-tx .t small{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bk-tx .t small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px;line-height:1.35;color:var(--muted);overflow:hidden;overflow-wrap:anywhere}
 .bk-pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px} .bk-pills .pill{font-size:10.5px;padding:1px 7px}
 .bk-tx .a{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14.5px} .bk-tx .a.in{color:var(--good)}
 .pill.bk-ok{background:var(--good-soft);color:var(--good)} .pill.bk-c{background:var(--accent-soft);color:var(--accent)}
@@ -823,7 +823,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '1a8a06b38cb5';
+const APP_VERSION = 'bc10e6fd2e0e';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -1398,6 +1398,7 @@ const wExtra = (r) => !BCAT[r.cat].skip && r.cat !== 'especes' && (r.cur || 'EUR
 function walletLedger() {
   const ev = cashLedger(true).filter((e) => e.k !== 0); // apports et retraits : rien à séparer avec un seul portefeuille
   bRows().filter(wExtra).forEach((r) => ev.push({ d: r.date, k: 1, kind: r.amount > 0 ? 'entree' : BCAT[r.cat].pro ? 'pro' : 'depense', label: esc(r.nm), note: `${BCAT[r.cat].l} · ${esc(r.A.short || bBank(r.bank))}`, a: r.amount, bk: r }));
+  cashRows().filter((r) => r.out).forEach((r) => ev.push({ d: r.date, k: 1, kind: BCAT[r.cat].pro ? 'pro' : 'depense', label: esc(r.nm), note: `${BCAT[r.cat].l} · payé en liquide`, a: r.amount, bk: r }));
   return ev.filter((e) => Math.abs(e.a) > 0.004).sort((x, y) => y.d.localeCompare(x.d) || y.k - x.k);
 }
 function walletMonth(ym) {
@@ -1471,8 +1472,9 @@ function actMonth(ym) {
   // Avant le début de ta banque, on prend les pièces notées sur les réparations.
   const S0 = bRows().length ? bRows()[bRows().length - 1].date : '9999';
   const repParts = sum(repPayRows().filter((r) => inM(repPaidOn(r)) && repPaidOn(r) < S0), (r) => num(r.partsCost));
-  const parts = ps((r) => r.cat === 'pieces') + repParts, fees = ps((r) => r.cat === 'pro' && !r.noted), cardBuy = ps((r) => (r.cat === 'revente' || r.cat === 'pokemon') && !r.noted);
-  const fb = -sum(B.filter((r) => r.cat === 'essence'), (r) => r.amount), FT = fuelSum(fuelMonth(ym)), ft = FT.eur || 0;
+  const CO = cashRows().filter((r) => r.out && inM(r.date)), co = (k) => -sum(CO.filter((r) => r.cat === k), (r) => r.amount);
+  const parts = ps((r) => r.cat === 'pieces') + repParts + co('pieces'), fees = ps((r) => r.cat === 'pro' && !r.noted), cardBuy = ps((r) => (r.cat === 'revente' || r.cat === 'pokemon') && !r.noted);
+  const fb = -sum(B.filter((r) => r.cat === 'essence'), (r) => r.amount) + co('essence'), FT = fuelSum(fuelMonth(ym)), ft = FT.eur || 0;
   const fuel = actFuelMode() === 'tour' ? ft : fb;
   const sold = S.items.filter((i) => isPaid(i) && inM(paidOn(i))), saleP = sum(sold, profit);
   const inn = cli + ven + rem, out = buy + cardBuy + parts + fees + fuel;
@@ -3186,6 +3188,8 @@ function claudeSummary() {
   const K = capital();
   L.push(`Caisse depuis le début : apports ${n2(K.apports)} · retraits ${n2(K.retraits)} · investi ${n2(K.invested)} · encaissé net ${n2(K.cashed)} · réparo ${n2(K.reparo)} · remboursements en attente ${n2(K.pending)} · dépenses pro vues sur la banque ${n2(K.bank)} · ventes à encaisser ${n2(K.toCome)} · bénéfice ${n2(K.profit)} · disponible ${n2(K.dispo)} · stock au coût ${n2(K.stock)} · capital ${n2(K.total)}`);
   if (S.cash.length) L.push('MOUVEMENTS DE CAISSE (date;type;montant;note)', ...S.cash.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((c) => [c.date, c.type, n2(num(c.amount)), (c.note || '').replace(/[\n;]/g, ' ')].join(';')));
+  const CO = cashOuts().slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (CO.length) L.push('DEPENSES EN ESPECES (date;montant;quoi;categorie)', ...CO.map((c) => [c.date, n2(num(c.amount)), (c.note || '').replace(/[\n;]/g, ' '), (BCAT[c.cat] || BCAT.autre).l].join(';')));
   if (S.repairs.length) L.push(`REPARO (réparations, ${repInCash() ? 'comptées' : 'non comptées'} dans la caisse) : ${sum(S.repairs, repQty)} réparations · encaissé ${n2(sum(S.repairs, repTotal))} · pièces ${n2(sum(S.repairs, (r) => num(r.partsCost)))} · gain ${n2(sum(S.repairs, repNet))}`,
     'REPARO_PRESTATIONS (date;type;quantite;prix_unitaire;paye;pieces;gain;client;note;recupere;etat;rendu;paye_le;reste_du;reste_prevu_le;reste_paye_le)', ...S.repairs.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map((r) => [r.date, r.type, repQty(r), n2(num(r.unitPrice)), n2(repTotal(r)), n2(num(r.partsCost)), n2(repNet(r)), r.client || '', (r.note || '').replace(/[\n;]/g, ' '), r.gotDate || '', repStage(r).t, r.returned === false ? 'non' : (r.returnDate || 'oui'), repPaid(r) ? repPaidOn(r) : 'non', repRest(r) ? n2(repRest(r)) : '', repRest(r) && isDate(r.restBy) ? r.restBy : '', repRest(r) && isDate(r.restPaid) ? r.restPaid : ''].join(';')));
   if (S.cancelled.length) L.push('ACHATS ANNULES (exclus des stats) : ' + S.cancelled.map((i) => `${i.ref} ${i.model} ${n2(cost(i))} € annulé le ${i.cancelDate || '?'}${refundPending(i) ? ' (remboursement en attente, argent toujours sorti)' : ''}`).join(' · '));
@@ -6727,11 +6731,14 @@ function lbcEvTxt(e) {
 // Entré en liquide : un client Réparo payé en espèces (ton choix, ou aucun paiement du même montant sur tes comptes),
 // une vente en main propre pas vue sur tes comptes. Ces lignes comptent dans ton budget, comme une opération de banque.
 const CASH_A = { bank: 'Espèces', short: 'Espèces', label: 'dans ta poche', key: 'CASH' };
+// Achats payés avec tes espèces (ex. une voiture) : notés à la main, ils sortent de ta cagnotte et comptent dans ton mois
+const CO_CATS = ['transport', 'essence', 'pieces', 'courses', 'resto', 'shopping', 'maison', 'dons', 'autre'];
+const cashOuts = () => (DATA && Array.isArray(DATA.cashOut) ? DATA.cashOut : []).filter((c) => c && c.id && isDate(c.date) && num(c.amount) > 0);
 let CMEMO = { k: '' };
 function cashRows() {
   const B = bRows(); if (!B.length) return [];
   const sig = S.repairs.map((r) => `${r.id}${r.paid}${r.paidDate}${r.payBy || ''}${r.total}${r.rest || ''}${r.restPaid || ''}${r.restPayBy || ''}${r.payCash ?? ''}/${r.restCash ?? ''}`).join('|');
-  const k = [BMEMO.k, sig, today()].join('#');
+  const k = [BMEMO.k, sig, cashOuts().map((c) => `${c.id}${c.date}${c.amount}${c.cat}${c.note}`).join('|'), today()].join('#');
   if (CMEMO.k === k) return CMEMO.rows;
   const S0 = B[B.length - 1].date, T = today(), out = [];
   const bankK = new Set(B.filter((r) => r.repK).map((r) => r.repK)), saleK = new Set(B.filter((r) => r.sale).map((r) => r.sale.id));
@@ -6744,6 +6751,10 @@ function cashRows() {
   S.allItems.filter((i) => !i.example && isPaid(i) && !isShipSale(i.sellChannel) && num(i.sellPrice) > 0 && paidOn(i) >= S0 && !saleK.has(i.id)).forEach((i) => {
     mk({ id: 'c:s:' + i.id, date: paidOn(i), amount: Math.round((num(i.sellPrice) - num(i.sellFees)) * 100) / 100, cat: 'ventes', nm: bItemNm(i), info: 'Vente en main propre', sale: i, by: 'auto' });
   });
+  cashOuts().filter((c) => c.date >= S0 && c.date <= T).forEach((c) => {
+    const cat = CO_CATS.includes(c.cat) ? c.cat : 'autre';
+    mk({ id: 'c:o:' + c.id, date: c.date, amount: -Math.round(num(c.amount) * 100) / 100, cat, nm: String(c.note || '').trim() || BCAT[cat].l, info: 'Payé en liquide', out: c, by: 'cash' });
+  });
   out.sort((x, y) => y.date.localeCompare(x.date));
   CMEMO = { k, rows: out, bankK, cashK: new Set(out.filter((r) => r.ck).map((r) => r.ck)), S0, all: out.length ? B.concat(out).sort((x, y) => y.date.localeCompare(x.date)) : B };
   return out;
@@ -6753,7 +6764,7 @@ const bAll = () => (cashRows(), CMEMO.all || bRows());
 // Tous les mouvements de tes espèces (sans filtre de date)
 function cashEvents() {
   const B = bRows(); if (!B.length) return [];
-  const ev = cashRows().map((r) => ({ id: r.id, d: r.date, a: r.amount, k: r.rep ? 'rep' : 'vente', r }));
+  const ev = cashRows().map((r) => ({ id: r.id, d: r.date, a: r.amount, k: r.rep ? 'rep' : r.out ? 'spend' : 'vente', r }));
   // Achat en main propre : payé en liquide, sauf si ta banque montre ce paiement
   const buyK = new Set(B.filter((r) => r.match).map((r) => r.match.id));
   S.items.filter((i) => !i.example && !isCancelled(i) && i.buyMode === 'main_propre' && isDate(i.buyDate) && i.buyDate >= CMEMO.S0 && num(i.buyPrice) > 0 && !buyK.has(i.id))
@@ -6778,6 +6789,7 @@ function cashEvTxt(e) {
   const r = e.r, i = e.i;
   if (e.k === 'rep') return [`${r.nm}${r.rep.type && r.nm !== r.rep.type ? ` · ${r.rep.type}` : ''}`, `${dShort(e.d)} · ${r.rest ? 'reste payé ' : ''}${r.by === 'cash' ? 'en espèces' : 'pas vu sur tes comptes'}`];
   if (e.k === 'vente') return [`${r.nm} vendu en main propre`, `${dShort(e.d)} · pas vu sur tes comptes`];
+  if (e.k === 'spend') return [r.nm, `${dShort(e.d)} · payé en liquide · ${BCAT[r.cat].l}`];
   if (e.k === 'achat') return [`Achat ${bItemNm(i)} en main propre`, dShort(e.d)];
   if (e.k === 'retrait') return [`Retrait ${r.A.short || bBank(r.bank)}`, dShort(e.d)];
   if (e.k === 'depot') return [`Déposé sur ${r.A.short || bBank(r.bank)}`, dShort(e.d)];
@@ -7005,14 +7017,42 @@ function bankHomeHtml() {
   }
   if (linkBtns) out.push(`<div class="bk-links">${linkBtns}</div>`);
   if (rows.length) {
-    out.push(bankProchesHtml());
+    out.push(bankRecentHtml(bAll()));
     const todo = rows.filter((r) => r.cat === 'atrier');
     out.push(`<section class="card"><div class="bk-sec"><h2 class="h2">${todo.length ? `À trier (${todo.length})` : 'Tout est trié'}</h2>${todo.length > 6 ? `<button class="btn sm" data-act="bank-cat-ops" data-c="atrier">Tout voir</button>` : ''}</div>
       ${todo.length ? `<p class="muted" style="margin:0 0 4px">Un geste suffit : l’appli retient le commerçant pour les prochaines fois.</p>${todo.slice(0, 6).map((r) => bTxRow(r, true)).join('')}` : '<p class="muted" style="margin:0">Chaque opération a sa catégorie. Tu peux toujours en changer une en la touchant.</p>'}</section>`);
     out.push(bankMonthMini(bAll()));
     if (!wallet()) out.push(bankCashHtml(rows));
+    out.push(bankProchesLink());
   }
   return out.join('');
+}
+// Derniers mouvements, avec le détail : virement reçu ou envoyé (Wero), carte, prélèvement, espèces ; jamais entre tes comptes ni tes proches
+function bankRecentHtml(rows) {
+  const R = rows.filter((r) => !BCAT[r.cat].skip && r.cat !== 'atrier').slice(0, 10);
+  if (!R.length) return '';
+  return `<section class="card"><div class="bk-sec"><h2 class="h2">Derniers virements et paiements</h2><button class="btn sm" data-act="bank-cat-ops" data-c="all">Tout voir</button></div>
+    ${R.map((r) => bTxRow(r)).join('')}</section>`;
+}
+// Tes proches : une seule ligne, le détail s'ouvre si tu en as besoin
+function bankProchesLink() {
+  const P = bProches(), G = bSuggest(); if (!P.length && !G.length) return '';
+  return `<section class="card"><button class="bk-pph" data-act="bank-pp-all"><span class="t"><b>👪 Tes proches</b><small>${P.length ? `${plural(P.length, 'personne')} · leurs virements ne comptent pas dans ton budget` : `${plural(G.length, 'personne')} avec qui l’argent part et revient`}</small></span>${ic('right')}</button></section>`;
+}
+const openProches = () => openSheet({ kind: 'bppall', title: '👪 Tes proches', body: bankProchesHtml(true) || '<p class="muted" style="margin:0">Personne pour l’instant.</p>', foot: `<button class="btn grow" data-act="close">Fermer</button>` });
+const ppBack = () => S.sheet && S.sheet.kind === 'bppall';
+// Comment l'argent a bougé
+function bHow(r) {
+  if (r.cashRow) return r.amount > 0 ? 'Reçu en espèces' : 'Payé en liquide';
+  if (r.cat === 'especes') return 'Retrait au distributeur';
+  if (r.cat === 'depot') return 'Dépôt d’espèces';
+  if (r.cat === 'frais') return '';
+  const t = norm(`${r.info || ''} ${r.name || ''}`);
+  if (r.topup || r.kind === 'TOPUP') return 'Rechargement';
+  if (/\bprlv\b|prelevement|direct debit/.test(t)) return 'Prélèvement';
+  if (r.xfer || r.kind === 'TRANSFER' || /\bvir(ement)?\b/.test(t)) return `${/\bwero\b/.test(t) ? 'Wero' : 'Virement'} ${r.amount > 0 ? 'reçu' : 'envoyé'}`;
+  if (r.amount < 0 && (r.town || /\bcarte\b|\bcb\b|card|paiement/.test(t))) return 'Paiement carte';
+  return '';
 }
 // Proches : qui doit quoi, ce qu'il reste à confirmer ; et les personnes proposées
 function bankProchesHtml(full) {
@@ -7040,8 +7080,8 @@ function bankCashHtml(rows) {
   </section>`;
 }
 function bTxRow(r, quick, noDate) {
-  const c = BCAT[r.cat], sub = [r.town || '', quick && r.cat === 'atrier' ? '' : c.l, r.A.short || bBank(r.bank), noDate ? '' : dShort(r.date)].filter(Boolean).join(' · ');
-  const pills = `${r.st && r.st !== 'BOOK' ? '<span class="pill st-attente">en attente</span>' : ''}${r.match ? `<span class="pill bk-ok">déjà noté ${esc(r.match.ref || '')}</span>` : ''}${r.rep ? `<span class="pill bk-ok">réparation ${esc(r.rep.client || '')}</span>` : ''}${r.sale ? `<span class="pill bk-ok">vente ${esc(r.sale.ref || '')}</span>` : ''}${r.state === 'open' ? '<span class="pill bk-c">à confirmer</span>' : r.state === 'cash' ? '<span class="pill bk-ok">rendu en espèces</span>' : r.cat === 'retour' && r.pair ? `<span class="pill bk-ok">${r.amount < 0 ? 'rendu' : 'rendu par toi'} le ${dShort(r.pair.date)}</span>` : ''}`;
+  const c = BCAT[r.cat], how = bHow(r), sub = [how, r.town || '', quick && r.cat === 'atrier' ? '' : ['especes', 'depot'].includes(r.cat) ? '' : c.l, r.cashRow ? '' : r.A.short || bBank(r.bank), noDate ? '' : dShort(r.date)].filter(Boolean).join(' · ');
+  const pills = `${r.st && r.st !== 'BOOK' ? '<span class="pill st-attente">en attente</span>' : ''}${r.match ? `<span class="pill bk-ok">déjà noté ${esc(r.match.ref || '')}</span>` : ''}${r.rep ? `<span class="pill bk-ok">🔧 ${esc([r.rep.client, String(r.rep.type || '').replace(/\s*\(.*\)$/, '')].filter(Boolean).join(' · ') || 'réparation')}${repQty(r.rep) > 1 ? ` ×${repQty(r.rep)}` : ''}</span>` : ''}${r.sale ? `<span class="pill bk-ok">vente ${esc(r.sale.ref || '')}</span>` : ''}${r.state === 'cash' ? '<span class="pill bk-ok">rendu en espèces</span>' : r.cat === 'retour' && r.pair ? `<span class="pill bk-ok">${r.amount < 0 ? 'rendu' : 'rendu par toi'} le ${dShort(r.pair.date)}</span>` : ''}`;
   let q = '';
   if (quick && r.state === 'open') q = r.amount < 0
     ? `<button class="chip" data-act="bank-pp-cash" data-id="${esc(r.id)}">💶 Rendu en espèces</button><button class="chip" data-act="bank-pp-keep" data-id="${esc(r.id)}">Pas rendu</button>`
@@ -7115,8 +7155,6 @@ function bInsights(rows, m, X, AV, lines) {
   if (fast.length) L.push(['⚠️', `Tu vas trop vite sur ${fast.map((x) => `<b>${esc(BCAT[x.k].l)}</b>`).join(', ')} : à ce rythme tu finis le mois à ${fast.map((x) => eur(x.v / days * bDim(m))).join(', ')}.`]);
   const up = lines.filter((x) => !x.b && x.a >= 10 && !BCAT[x.k].pro && x.k !== 'atrier').map((x) => ({ ...x, d: x.v - (cur ? x.a * x.pace : x.a) })).filter((x) => x.d >= Math.max(15, x.a * 0.25)).sort((p, q) => q.d - p.d)[0];
   if (up) L.push(['📈', `<b>${esc(BCAT[up.k].l)}</b> : ${eur(up.v)} ce mois, soit ${eur(up.d)} de plus que d’habitude${cur ? ' à cette date' : ''}.`]);
-  const po = bProches().filter((p) => p.open.length);
-  if (po.length) L.push(['👪', po.map((p) => `<b>${plural(p.open.length, 'virement')} avec ${esc(p.first)}</b> à confirmer (${bBalTxt(p).replace(/<\/?b>/g, '')})`).join(' · ') + ' : pas comptés dans ton budget tant que tu ne dis rien.']);
   const small = perso.filter((r) => -r.amount < 10 && r.cat !== 'especes');
   if (small.length >= 5) L.push(['🪙', `<b>${small.length} petites dépenses</b> de moins de 10 € : ${eur(sum(small, (r) => -r.amount))} au total. Une par une on ne les sent pas, ensemble elles pèsent.`]);
   const g = new Map(); perso.filter((r) => !['maison', 'abo', 'frais', 'virperso', 'especes'].includes(r.cat) && r.key).forEach((r) => { const x = g.get(r.key) || { nm: r.nm, n: 0, v: 0 }; x.n++; x.v -= r.amount; g.set(r.key, x); });
@@ -7151,7 +7189,7 @@ function bankStatsHtml() {
   const mer = grp((r) => (BCAT[r.cat].pro || r.cat === 'especes' ? '' : r.key || (r.cl ? 'p:' + r.nm : ''))).slice(0, 8), towns = grp((r) => r.town).slice(0, 6), big = X.out.slice().sort((a, b) => a.amount - b.amount).slice(0, 5);
   const mm = Math.max(1, ...mer.map((x) => x.v)), tm = Math.max(1, ...towns.map((x) => x.v)), im = Math.max(1, ...X.ins.map((x) => x.v));
   const months = monthRange(addMonths(m, -5), m).map((ym) => { const Z = bMonth(rows, ym); return { ym, v: Z.spent, p: Z.pro, g: Z.got }; }), em = Math.max(1, ...months.map((x) => x.v));
-  const hasBud = lines.some((x) => x.b), skipped = rows.filter((r) => r.date.startsWith(m) && BCAT[r.cat].skip), po = bProches().filter((p) => p.open.length);
+  const hasBud = lines.some((x) => x.b), skipped = rows.filter((r) => r.date.startsWith(m) && BCAT[r.cat].skip);
   return `${bankMonthNav()}
     <section class="card bk-hero">
       <div class="eyebrow">Tes dépenses de tous les jours · ${monthName(m)}</div>
@@ -7159,7 +7197,7 @@ function bankStatsHtml() {
       <p class="bk-hs">${eur(P / days)} par jour${cur ? ` · à ce rythme <b>${eur(proj)}</b> fin ${monthName(m)}` : ''}</p>
       ${dlt != null && isFinite(dlt) ? `<p class="bk-hs ${dlt > 0.05 ? 'up' : dlt < -0.05 ? 'down' : ''}">${Math.abs(dlt) < 0.05 ? 'Comme d’habitude' : `${dlt > 0 ? '+' : '−'}${Math.round(Math.abs(dlt) * 100)}${NB}%`} ${Math.abs(dlt) < 0.05 ? 'par rapport à' : dlt > 0 ? 'de plus que' : 'de moins que'} ${AV.perso != null ? `ta moyenne (${eur(AV.perso)} par mois)` : `${monthName(addMonths(m, -1))} (${eur(ref)})`}${cur ? ' si tu continues comme ça' : ''}</p>` : ''}
       <div class="bk-io"><span>Entré<b class="in">+${eur(X.got)}</b></span><span>Pro (Réparo, revente)<b>${eur(X.pro)}</b></span><span>${net >= 0 ? 'Mis de côté' : 'Plus sorti qu’entré'}<b class="${net >= 0 ? 'in' : 'out'}">${net >= 0 ? '+' : '−'}${eur(Math.abs(net))}</b></span></div>
-      ${skipped.length ? `<p class="bk-when" style="margin:10px 0 0">Pas comptés : ${plural(skipped.filter((r) => r.cat === 'interne').length, 'virement')} entre tes comptes${skipped.some((r) => r.cat === 'retour') ? `, ${plural(skipped.filter((r) => r.cat === 'retour').length, 'aller-retour', 'allers-retours')} rendu${skipped.filter((r) => r.cat === 'retour').length > 1 ? 's' : ''}` : ''}${skipped.some((r) => r.cat === 'proche') ? `, ${plural(skipped.filter((r) => r.cat === 'proche').length, 'arrangement')} avec tes proches` : ''}${skipped.some((r) => r.cat === 'annule') ? ', des achats annulés' : ''}${skipped.some((r) => r.cat === 'depot') ? ', tes dépôts d’espèces' : ''}.${po.length ? ` <button class="lnk" data-act="bank-tab" data-v="apercu">${plural(sum(po, (p) => p.open.length), 'virement')} avec tes proches à confirmer</button>` : ''}</p>` : ''}
+      ${skipped.length ? `<p class="bk-when" style="margin:10px 0 0">Pas comptés : ${plural(skipped.filter((r) => r.cat === 'interne').length, 'virement')} entre tes comptes${skipped.some((r) => r.cat === 'retour') ? `, ${plural(skipped.filter((r) => r.cat === 'retour').length, 'aller-retour', 'allers-retours')} rendu${skipped.filter((r) => r.cat === 'retour').length > 1 ? 's' : ''}` : ''}${skipped.some((r) => r.cat === 'proche') ? `, ${plural(skipped.filter((r) => r.cat === 'proche').length, 'arrangement')} avec tes proches` : ''}${skipped.some((r) => r.cat === 'annule') ? ', des achats annulés' : ''}${skipped.some((r) => r.cat === 'depot') ? ', tes dépôts d’espèces' : ''}.</p>` : ''}
     </section>
     ${ins.length ? `<section class="card"><h2 class="h2">À retenir</h2><ul class="bk-ins">${ins.map(([e, t]) => `<li><span aria-hidden="true">${e}</span><span>${t}</span></li>`).join('')}</ul></section>` : ''}
     <section class="card"><div class="bk-sec"><h2 class="h2">Par catégorie</h2></div>
@@ -7310,6 +7348,15 @@ function openLbc() {
 // ---- Espèces : une entrée en liquide, et ta cagnotte ----
 function openCashTx(id) {
   const r = cashRows().find((x) => x.id === id); if (!r) return;
+  if (r.out) {
+    const cb = cashBox(), inBox = !!cb && cb.ev.some((e) => e.id === r.id), del = S.coDel === r.out.id;
+    openSheet({ kind: 'ctx', id, title: r.nm, body: `
+      <p class="bk-amt">${bEur(r.amount)} <small>payé en liquide</small></p>
+      <ul class="bk-ins bk-story"><li><span aria-hidden="true">${BCAT[r.cat].e}</span><span>${esc(BCAT[r.cat].l)}, le ${dShort(r.date)}. ${inBox ? 'Enlevé de tes espèces et compté dans tes dépenses du mois.' : `Avant ton dernier comptage (${cb ? dShort(cb.C.at) : ''}) : compté dans tes dépenses du mois, tes espèces ne bougent pas.`}</span></li></ul>
+      <div class="btns"><button class="btn sm danger" data-act="cash-out-del" data-id="${esc(r.out.id)}">${del ? 'Confirmer la suppression' : 'Supprimer cette dépense'}</button></div>`,
+      foot: `<button class="btn" data-act="bank-cash-box">Mes espèces</button><button class="btn grow" data-act="close">Fermer</button>` });
+    return;
+  }
   const s = r.rep, d = dShort(r.date);
   const st = s ? [`🔧 Réparation de <b>${esc(s.client || 'ton client')}</b>${s.type ? ` (${esc(s.type)})` : ''}, ${r.rest ? 'reste payé' : 'payée'} le ${d}.`,
     r.by === 'cash' ? '💶 Tu as dit : payé en espèces. C’est ajouté à ta cagnotte d’espèces et à ton budget.' : `💶 Aucun paiement de ${eur(r.amount)} sur tes comptes autour du ${d} : compté en espèces, dans ta cagnotte et dans ton budget.`]
@@ -7327,7 +7374,9 @@ function openCashBox() {
   const gap = C && C.was != null && isFinite(+C.was) ? +C.v - +C.was : null;
   openSheet({ kind: 'bcash', title: '💶 Tes espèces', body: cb ? `
     <div class="bk-total"><span>Dans ta poche (calculé)</span><b>${eur(cb.v)}</b></div>
-    <p class="muted">Le ${dShort(C.at)}, tu as compté <b>${eur(+C.v)}</b>. Depuis, j’ajoute tout seul les clients payés en espèces, tes ventes en main propre, tes retraits et ce que tes proches t’ont rendu en liquide. J’enlève tes achats en main propre et les espèces déposées à la banque. Ce que tu dépenses en liquide au quotidien, ta banque ne le montre pas : recompte de temps en temps.</p>
+    ${cb.v < -0.004 ? '<div class="bk-warn">Tes espèces passent sous zéro : tu avais sûrement plus que ce que l’appli savait. Recompte-les plus bas (« J’ai recompté mes espèces »).</div>' : ''}
+    <div class="btns" style="margin:0 0 10px"><button class="btn primary" data-act="cash-out">➖ Retirer de mes espèces</button></div>
+    <p class="muted">Le ${dShort(C.at)}, tu as compté <b>${eur(+C.v)}</b>. Depuis, j’ajoute tout seul les clients payés en espèces, tes ventes en main propre, tes retraits et ce que tes proches t’ont rendu en liquide. J’enlève tes achats en main propre et les espèces déposées à la banque. Un achat payé en liquide (ex. une voiture) : touche « Retirer de mes espèces ». Pour les petites dépenses du quotidien, recompte de temps en temps.</p>
     ${gap != null && Math.abs(gap) >= 0.5 ? `<p class="bk-when">Quand tu as compté le ${dShort(C.at)}, ${gap < 0 ? `il manquait ${eur(-gap)} par rapport à mon calcul (dépenses en liquide)` : `tu avais ${eur(gap)} de plus que mon calcul`}.</p>` : ''}
     <div class="bk-io" style="margin:10px 0 4px"><span>Entré<b class="in">+${eur(cb.inn)}</b></span><span>Sorti<b class="out">${cb.out ? '−' : ''}${eur(cb.out)}</b></span><span>Mouvements<b>${cb.ev.length}</b></span></div>
     <p class="fs-t">Depuis le ${dShort(C.at)}</p><ul class="bk-lw">${cb.ev.map(row).join('') || '<li><span class="muted">Rien pour l’instant.</span></li>'}</ul>
@@ -7337,6 +7386,16 @@ function openCashBox() {
     <p class="muted" style="margin-top:0">Dis-moi combien tu as en liquide aujourd’hui. Ensuite je suis tout seul : clients payés en espèces, ventes et achats en main propre, retraits et dépôts.</p>
     ${moneyF('cb-v', 'Ce que tu as en liquide maintenant', '', 'Billets et pièces, ce que tu as sur toi et chez toi.')}`,
     foot: cb ? `<button class="btn grow" data-act="close">Fermer</button>` : `<button class="btn" data-act="close">Annuler</button><button class="btn primary grow" data-act="cash-box-save">Enregistrer</button>` });
+}
+// « Retirer de mes espèces » : un achat payé en liquide
+function openCashOut() {
+  const cb = cashBox(); S.coDel = null;
+  openSheet({ kind: 'cout', title: '➖ Retirer de mes espèces', body: `
+    <p class="muted" style="margin-top:0">Un achat payé en liquide${cb ? ` : tes espèces (${eur(cb.v)})` : ' : tes espèces'} baissent tout de suite, et la dépense compte dans ton mois.</p>
+    ${moneyF('co-v', 'Combien ?', null)}
+    ${textF('co-note', 'C’est quoi ?', '', 'ex. Clio 4')}
+    <div class="row2"><div class="field"><label for="co-cat">Catégorie</label><span class="selw" style="display:block"><select id="co-cat" class="inp">${CO_CATS.map((k) => `<option value="${k}" ${k === 'autre' ? 'selected' : ''}>${BCAT[k].e} ${esc(BCAT[k].l)}</option>`).join('')}</select></span></div>${dateF('co-d', 'Le', today())}</div>`,
+    foot: `<button class="btn" data-act="bank-cash-box">Retour</button><button class="btn primary grow" data-act="cash-out-save">Enregistrer</button>` });
 }
 // « Comment il t'a payé ? » : espèces ou virement, au moment d'encaisser
 function payAsk(r, amount, run) {
@@ -7371,19 +7430,41 @@ const BANK_ACT = {
   'bank-lbc': () => openLbc(),
   'bank-lbc-save': async () => { const v = parseNum(val('lbc-v')); if (v == null || v < 0) { toast('Écris le solde de ton porte-monnaie', 'bad'); return; } const ok = await write(() => commit((d) => { d.settings.lbcWallet = { v: Math.round(v * 100) / 100, at: today() }; }, `Leboncoin : porte-monnaie ${eur(v)}`)); if (ok) { closeSheet(); toast('Porte-monnaie corrigé', 'good'); } },
   'bank-lbc-del': async () => { const ok = await write(() => commit((d) => { delete d.settings.lbcWallet; }, 'Leboncoin : correctif du porte-monnaie enlevé')); if (ok) { closeSheet(); toast('Correctif enlevé', 'good'); } },
-  'bank-pp-yes': (a) => { const g = bSuggest()[+a.dataset.i]; if (g) bankPeopleSet(g.c, true).then((ok) => { if (ok) toast(`${bFirst(g.c.nm)} : ses virements ne comptent plus dans ton budget`, 'good'); }); },
-  'bank-pp-no': (a) => { const g = bSuggest()[+a.dataset.i]; if (g) bankPeopleSet(g.c, false); },
+  'bank-pp-all': () => openProches(),
+  'bank-pp-yes': (a) => { const g = bSuggest()[+a.dataset.i]; if (g) bankPeopleSet(g.c, true).then((ok) => { if (ok) { if (ppBack()) openProches(); toast(`${bFirst(g.c.nm)} : ses virements ne comptent plus dans ton budget`, 'good'); } }); },
+  'bank-pp-no': (a) => { const g = bSuggest()[+a.dataset.i]; if (g) bankPeopleSet(g.c, false).then((ok) => { if (ok && ppBack()) openProches(); }); },
   'bank-pp-yes-cl': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r || !r.cl) return; const ok = await bankPeopleSet(r.cl, true); if (ok) { closeSheet(); toast(`${bFirst(r.cl.nm)} : ses virements ne comptent plus dans ton budget`, 'good'); } },
   'bank-pp-del': async (a) => { const ok = await bankPeopleDel(a.dataset.pid); if (ok) closeSheet(); },
   'bank-pp-cash': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = S.sheet && S.sheet.kind === 'bpers' ? S.sheet.id : null;
     const ok = await bankTag(r.id, 'proche', { cash: r.amount < 0 ? 'back' : 'given', msg: `Banque · ${r.nm} ${bEur(r.amount)} : ${r.amount < 0 ? 'rendu en espèces' : 'donné en espèces avant'}` });
-    if (ok) { if (pid) openBankPerson(pid); else closeSheet(); toast(r.amount < 0 ? 'Rendu en espèces : ne compte pas' : 'C’était ton argent : ne compte pas', 'good'); } },
+    if (ok) { if (pid) openBankPerson(pid); else if (ppBack()) openProches(); else closeSheet(); toast(r.amount < 0 ? 'Rendu en espèces : ne compte pas' : 'C’était ton argent : ne compte pas', 'good'); } },
   'bank-pp-keep': async (a) => { const r = bRows().find((x) => x.id === a.dataset.id); if (!r) return; const pid = S.sheet && S.sheet.kind === 'bpers' ? S.sheet.id : null;
     const ok = await bankTag(r.id, r.amount < 0 ? 'virperso' : 'entree', { msg: `Banque · ${r.nm} ${bEur(r.amount)} : ${r.amount < 0 ? 'pas rendu (dépense)' : 'entrée'}` });
-    if (ok) { if (pid) openBankPerson(pid); else closeSheet(); toast(r.amount < 0 ? 'Compté dans tes dépenses' : 'Compté dans tes entrées', 'good'); } },
+    if (ok) { if (pid) openBankPerson(pid); else if (ppBack()) openProches(); else closeSheet(); toast(r.amount < 0 ? 'Compté dans tes dépenses' : 'Compté dans tes entrées', 'good'); } },
   'bank-untag': async (a) => { const ok = await bankUntag(a.dataset.id); if (ok) closeSheet(); },
   'bank-tx': (a) => openBankTx(a.dataset.id),
-  'bank-cash-box': () => openCashBox(),
+  'bank-cash-box': () => { S.coDel = null; openCashBox(); },
+  'cash-out': () => openCashOut(),
+  'cash-out-save': async (a) => {
+    clearErrs(); if (!noFuture()) return;
+    const v = parseNum(val('co-v')), note = val('co-note').trim(), c = val('co-cat'), cat = CO_CATS.includes(c) ? c : 'autre', D = val('co-d');
+    if (v == null || !(v > 0)) return fieldErr('co-v', 'Écris combien tu as payé.');
+    if (!isDate(D)) return fieldErr('co-d', 'Choisis le jour.');
+    const x = Math.round(v * 100) / 100, cb0 = cashBox(), what = note || BCAT[cat].l;
+    a.disabled = true;
+    const ok = await write(() => commit((d) => { d.cashOut = [...(Array.isArray(d.cashOut) ? d.cashOut : []), { id: newId(), date: D, amount: x, note, cat, at: new Date().toISOString() }]; }, `Espèces : ${what} payé en liquide −${eur(x)}`));
+    a.disabled = false; if (!ok) return;
+    const cb = cashBox(); openCashBox();
+    toast(cb0 && D < cb0.C.at ? `${what} : noté dans ton mois. Avant ton comptage du ${dShort(cb0.C.at)}, tes espèces ne bougent pas.` : `${what} : −${eur(x)}${cb ? ` · 💶 espèces ${eur(cb.v)}` : ''}${cb && cb.v < -0.004 ? ' : recompte tes espèces' : ''}`, cb && cb.v < -0.004 ? 'bad' : 'good');
+  },
+  'cash-out-del': async (a) => {
+    const id = a.dataset.id; if (!id) return;
+    if (S.coDel !== id) { S.coDel = id; openCashTx('c:o:' + id); return; }
+    S.coDel = null;
+    const ok = await write(() => commit((d) => { d.cashOut = (Array.isArray(d.cashOut) ? d.cashOut : []).filter((c) => c.id !== id); }, 'Espèces : dépense en liquide supprimée'));
+    if (!ok) return;
+    openCashBox(); const cb = cashBox(); toast(`Dépense supprimée${cb ? ` · 💶 espèces ${eur(cb.v)}` : ''}`, 'good');
+  },
   'cash-box-save': async (a) => {
     clearErrs(); const v = parseNum(val('cb-v'));
     if (v == null || v < 0) return fieldErr('cb-v', 'Écris combien tu as en liquide.');
@@ -7428,9 +7509,9 @@ const BANK_ACT = {
 };
 function bankStrip() {
   const A = bAccounts(); if (!A.length) return '';
-  const rows = bRows(), n = rows.filter((r) => r.cat === 'atrier').length, m = thisMonth(), po = sum(bProches(), (p) => p.open.length), lw = lbcWallet(), cb = cashBox();
+  const rows = bRows(), n = rows.filter((r) => r.cat === 'atrier').length, m = thisMonth(), lw = lbcWallet(), cb = cashBox();
   const over = rows.length ? bCatLines(rows, m, bMonth(rows, m), bAvg(rows, m)).filter((x) => x.st === 'over') : [];
-  return `<button class="strip bank ${over.length ? 'slow' : ''}" data-act="view" data-view="banque"><span>🏦 En banque <b>${eur(bTotal())}</b></span><span>${[...new Set(A.filter((a) => a.cur === 'EUR').map((a) => a.bank))].map((k) => `${esc(k)} ${eur(sum(A.filter((a) => a.bank === k && a.cur === 'EUR'), (a) => num(a.amount)))}`).join(' · ')}${lw ? ` · Leboncoin ${eur(lw.v)}` : ''}${cb ? ` · Espèces ${eur(cb.v)}` : ''}</span>${n ? `<span><b>${n}</b> à trier</span>` : ''}${po ? `<span><b>${po}</b> à confirmer avec tes proches</span>` : ''}${over.length ? `<span>🚨 budget dépassé : <b>${over.map((x) => esc(BCAT[x.k].s || BCAT[x.k].l)).join(', ')}</b></span>` : ''}${ic('right')}</button>`;
+  return `<button class="strip bank ${over.length ? 'slow' : ''}" data-act="view" data-view="banque"><span>🏦 En banque <b>${eur(bTotal())}</b></span><span>${[...new Set(A.filter((a) => a.cur === 'EUR').map((a) => a.bank))].map((k) => `${esc(k)} ${eur(sum(A.filter((a) => a.bank === k && a.cur === 'EUR'), (a) => num(a.amount)))}`).join(' · ')}${lw ? ` · Leboncoin ${eur(lw.v)}` : ''}${cb ? ` · Espèces ${eur(cb.v)}` : ''}</span>${n ? `<span><b>${n}</b> à trier</span>` : ''}${over.length ? `<span>🚨 budget dépassé : <b>${over.map((x) => esc(BCAT[x.k].s || BCAT[x.k].l)).join(', ')}</b></span>` : ''}${ic('right')}</button>`;
 }
 
 Object.assign(ACT, TOUR_ACT, FUEL_ACT, BANK_ACT, DAY_ACT);
@@ -7559,7 +7640,7 @@ async function init() {
 }
 
 // Accès réservé aux tests locaux (jamais actif sur le site en ligne)
-if (location.hostname === 'localhost') window.__app = { S, ocrImages, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound, clientGroups };
+if (location.hostname === 'localhost') window.__app = { S, ocrImages, claudeSummary, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound, clientGroups };
 init();
 })();
 </script>
