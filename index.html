@@ -828,7 +828,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '872c5561440c';
+const APP_VERSION = '19b6bdd63339';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -1459,7 +1459,7 @@ function walletCard(R) {
       ${cb ? `<span>Espèces <small>${eur(+cb.C.v)} comptés le ${dShort(cb.C.at)}${cb.ev.length ? `, puis ${eurS(cb.v - +cb.C.v)}` : ''}</small></span><b>${eur(cb.v)}</b>` : '<span>Espèces <small>pas encore comptées</small></span><b>—</b>'}
       <span class="tot">Argent disponible</span><b class="tot">${eur(R.v)}</b>
     </div>
-    <p class="hint" style="margin:6px 0 0">Tes banques sont lues automatiquement environ 4 fois par jour : un virement reçu apparaît à la lecture suivante. Les espèces bougent tout de suite quand un client paie en espèces.</p>
+    <p class="hint" style="margin:6px 0 0">Tes banques sont lues automatiquement 4 fois par jour (${BK_SLOTS_TXT}) : un virement reçu apparaît à la lecture suivante. Les espèces bougent tout de suite quand un client paie en espèces.</p>
     ${breakEvenHtml(true)}</details>
   </section>`;
 }
@@ -5220,7 +5220,7 @@ function openDayEnd(D = today()) {
       ${check}` : ''}
     </section>
     <section class="day-s"><div class="day-h"><h4>🏦 Virement, Wero, carte</h4><b>${eur(X.bankT)}</b></div>
-      ${X.bank.length ? X.bank.map((p) => dayRow(p, B ? (p.seen ? ' · ✅ arrivé sur ton compte' : ' · ⏳ pas encore vu sur ton compte') : '')).join('') + (B && X.bank.some((p) => !p.seen) ? '<p class="hint" style="margin:4px 0 0">Ta banque est lue environ 4 fois par jour : un virement d’aujourd’hui peut apparaître ce soir ou demain. S’il n’arrive pas, l’appli te le signale sur la fiche du client.</p>' : '') : '<p class="muted" style="margin:0">Aucun virement aujourd’hui.</p>'}
+      ${X.bank.length ? X.bank.map((p) => dayRow(p, B ? (p.seen ? ' · ✅ arrivé sur ton compte' : ' · ⏳ pas encore vu sur ton compte') : '')).join('') + (B && X.bank.some((p) => !p.seen) ? '<p class="hint" style="margin:4px 0 0">Ta banque est lue 4 fois par jour (${BK_SLOTS_TXT}) : un virement d’aujourd’hui peut apparaître ce soir ou demain. S’il n’arrive pas, l’appli te le signale sur la fiche du client.</p>' : '') : '<p class="muted" style="margin:0">Aucun virement aujourd’hui.</p>'}
     </section>
     ${X.unk.length ? `<section class="day-s unk"><div class="day-h"><h4>❓ Pas précisé</h4><b>${eur(X.unkT)}</b></div>
       <p class="hint" style="margin:0 0 4px">Aucun choix noté${B ? ' et pas encore vu sur ta banque' : ''}. Dis comment il t’a payé :</p>
@@ -6934,6 +6934,26 @@ function bChartHover(e) {
 
 // ---- Lecture du fichier du robot, demandes au robot ----
 function bankCache(b) { LS.set('bank', { ...b, tx: (b.tx || []).filter((t) => t.date >= addDays(today(), -120)) }); }
+// Lectures automatiques du robot : vers 8h, 12h30, 17h30 et 21h30, heure de Paris (mêmes créneaux que outils/banque.mjs du dépôt privé).
+// GitHub saute souvent ses lancements prévus : si l'appli s'ouvre et qu'un créneau du jour a été raté, elle demande cette lecture elle-même (une fois par créneau).
+const BK_SLOTS = ['08:00', '12:30', '17:30', '21:30'];
+function bkLastSlot(d) {
+  const P = {};
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach((x) => { P[x.type] = x.value; });
+  const m = +P.hour * 60 + +P.minute, off = Date.UTC(+P.year, +P.month - 1, +P.day, +P.hour, +P.minute) - Math.floor(d.getTime() / 6e4) * 6e4;
+  const s = BK_SLOTS.map((t) => t.split(':').map(Number)).filter(([h, mi]) => h * 60 + mi <= m).pop();
+  return s ? new Date(Date.UTC(+P.year, +P.month - 1, +P.day, s[0], s[1]) - off) : null;
+}
+const BK_SLOTS_TXT = 'vers 8h, 12h30, 17h30 et 21h30';
+function bankAuto() {
+  const B = S.bank; if (!TOKEN || !B || B.none || S.bankWait || B.pending) return;
+  if (!(B.sessions || []).some((x) => x.status === 'ok')) return;
+  const s = bkLastSlot(new Date()); if (!s) return;
+  const t = s.getTime(), k = s.toISOString();
+  if ((B.fetched && Date.parse(B.fetched) >= t) || (B.autoTry && Date.parse(B.autoTry) >= t) || LS.get('bankAuto', '') === k) return;
+  LS.set('bankAuto', k);
+  bankSend({ action: 'refresh' }, 'auto', 'Banque : lecture auto');
+}
 async function bankPull(force) {
   if (!TOKEN || S.bankBusy) return;
   if (!force && S.bankLoaded && Date.now() - S.bankLoaded < 20000) return;
@@ -6950,6 +6970,7 @@ async function bankPull(force) {
     else { S.bankErr = e.code || 'unavailable'; changed = S.view === 'banque'; }
   } finally { S.bankBusy = false; S.bankLoaded = Date.now(); }
   if (changed && (S.view === 'banque' || S.view === 'accueil')) render();
+  if (!S.bankErr) bankAuto();
 }
 async function bankPut(obj, message) {
   for (let k = 0; k < 3; k++) {
@@ -6978,7 +6999,7 @@ async function bankTick() {
     S.bankWait = null;
     const L = B.last || {};
     if (W.what === 'link' && B.pending && B.pending.url) toast(`Lien prêt : ouvre ${bBank(B.pending.bank)} pour donner ton accord`, 'good');
-    else if (L.msg) toast(L.msg, L.ok ? 'good' : 'bad');
+    else if (L.msg && !(W.what === 'auto' && L.ok)) toast(L.msg, L.ok ? 'good' : 'bad');
     render(); return;
   }
   if (B.last && /pas encore configuré/.test(B.last.msg || '') && Date.parse(B.last.at) > W.t - 60000) { S.bankWait = null; render(); return; }
@@ -7080,7 +7101,7 @@ function bankHomeHtml() {
       ${A.map((a) => `<button class="bk-a" data-act="bank-acct" data-k="${esc(a.key)}">${bLogo(a.bank)}<span class="t">${esc(a.bank)}<small>${esc(a.label)}${a.num ? ` ${esc(a.num)}` : ''}${a.cards.length ? ` · carte ${a.cards.map((c) => esc(c.num)).join(', ')}` : ''}${a.status === 'expired' ? ' · accord expiré' : ''}</small></span><b>${bAmt(a)}</b></button>`).join('')}
       ${lw ? `<button class="bk-a" data-act="bank-lbc">${bLogo('Leboncoin')}<span class="t">Leboncoin<small>Porte-monnaie · calculé tout seul</small></span><b>${eur(lw.v)}</b></button>` : ''}
       <button class="bk-a" data-act="bank-cash-box">${bLogo('Espèces')}<span class="t">Espèces<small>${cb ? `Dans ta poche · compté le ${dShort(cb.C.at)}, suivi tout seul` : 'Touche pour dire combien tu as en liquide'}</small></span><b>${cb ? eur(cb.v) : '—'}</b></button>
-      <p class="bk-when">${B.fetched ? `Lu ${bAgo(B.fetched)} (${bHour(B.fetched)})` : 'Pas encore lu'} · lecture auto 4 fois par jour · touche un compte pour son détail</p>
+      <p class="bk-when">${B.fetched ? `Lu ${bAgo(B.fetched)} (${bHour(B.fetched)})` : 'Pas encore lu'} · lecture auto ${BK_SLOTS_TXT} · touche un compte pour son détail</p>
       ${L.ok === false && L.msg ? `<div class="bk-err">${esc(L.msg)}</div>` : ''}
       ${exp.map((s) => `<div class="bk-err">Accord ${esc(bBank(s.bank))} expiré : redonne-le pour continuer à voir tes opérations.</div>`).join('')}
       ${soon.map((s) => `<div class="bk-warn">Accord ${esc(bBank(s.bank))} valable jusqu’au ${dShort(s.until.slice(0, 10))} : redonne-le avant.</div>`).join('')}
