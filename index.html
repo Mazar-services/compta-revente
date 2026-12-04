@@ -718,6 +718,11 @@ button.bk-a{width:100%;background:none;border:0;border-top:1px solid var(--line)
 .bk-lw li > span{min-width:0;font-weight:700} .bk-lw small{display:block;font-weight:600;color:var(--muted);font-size:12px}
 .bk-lw b{white-space:nowrap;font-variant-numeric:tabular-nums} .bk-lw b.in{color:var(--good)} .bk-lw li.q > span{color:var(--warn)}
 .bk-fix{margin-top:4px} .bk-fix summary{cursor:pointer;font-weight:800;color:var(--accent);font-size:13.5px;padding:6px 0} .bk-fix .btns{margin-top:8px}
+.bills{display:grid;gap:6px;margin:4px 0 12px} .bill-r{display:flex;align-items:center;gap:8px}
+.bill{flex:0 0 76px;font-weight:800;font-size:14px;padding:9px 10px;border-radius:10px;background:var(--surface-2);border-left:5px solid var(--bl,var(--line));white-space:nowrap}
+.bill-r > .bill-n{flex:0 0 72px;width:72px;text-align:center;font-weight:700} .bill-r .affix{flex:0 0 112px;width:112px} .bill-r .affix .inp{width:100%;font-weight:700}
+.bill-x{color:var(--muted);font-weight:700;width:10px;text-align:center} .bill-s{flex:1;text-align:right;color:var(--ink-2);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bl5{--bl:#9AA0A6} .bl10{--bl:#E0564F} .bl20{--bl:#3B7DD8} .bl50{--bl:#F08A24} .bl100{--bl:#2E9E5B} .bl200{--bl:#C9A227} .bl500{--bl:#8E5BB5} .bl-c{--bl:var(--axis)}
 .bud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;padding:11px 0;background:none;border:0;border-top:1px solid var(--line);text-align:left;font:inherit;color:inherit;cursor:pointer}
 .bud:first-of-type{border-top:0}
 .bud-t{font-weight:800;font-size:14px;min-width:0} .bud-t em{font-style:normal;font-size:10px;font-weight:800;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:1px 6px;vertical-align:2px;text-transform:uppercase}
@@ -823,7 +828,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = 'f7f890e8f0f7';
+const APP_VERSION = '872c5561440c';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -7441,6 +7446,23 @@ function openCashTx(id) {
     <ul class="bk-ins bk-story">${st.map((t) => `<li><span aria-hidden="true">${t.slice(0, 2)}</span><span>${t.slice(2).trim()}</span></li>`).join('')}</ul>${fix}`,
     foot: `<button class="btn grow" data-act="close">Fermer</button>` });
 }
+// Compteur de billets : tu tapes combien de billets de chaque valeur, l'appli fait le total (et remplit « Total en liquide »)
+const BILLS = [5, 10, 20, 50, 100, 200, 500];
+const billsHtml = () => `<div class="bills">${BILLS.map((b) => `<div class="bill-r"><label class="bill bl${b}" for="bl-${b}">${b} €</label><span class="bill-x" aria-hidden="true">×</span><input id="bl-${b}" class="inp bill-n" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0" aria-label="Nombre de billets de ${b} €"><span class="bill-s" id="bl-s${b}"></span></div>`).join('')}
+  <div class="bill-r"><label class="bill bl-c" for="bl-c">Pièces</label><span class="bill-x" aria-hidden="true"></span><div class="affix"><input id="bl-c" class="inp money bill-n" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Total des pièces en euros"></div><span class="bill-s"></span></div></div>`;
+function billCount() {
+  const o = {}; let t = 0, any = false;
+  BILLS.forEach((b) => { const n = parseInt(String(val('bl-' + b) || '').trim(), 10); if (n > 0) { o[b] = n; t += n * b; any = true; } });
+  const c = parseNum(val('bl-c')); if (c != null && c > 0) { t += c; any = true; }
+  return { o, c: c != null && c > 0 ? c : 0, t: Math.round(t * 100) / 100, any };
+}
+function billsSync() {
+  const k = billCount();
+  BILLS.forEach((b) => { const el = $('#bl-s' + b); if (el) el.textContent = k.o[b] ? `= ${eur(k.o[b] * b)}` : ''; });
+  const v = $('#cb-v'); if (v) v.value = !k.any ? '' : Number.isInteger(k.t) ? String(k.t) : k.t.toFixed(2).replace('.', ',');
+}
+// « 5 × 50 €, 3 × 20 €, pièces 4,50 € » : le détail du dernier comptage
+const billsTxt = (C) => [...BILLS].reverse().filter((b) => C.bills && +C.bills[b] > 0).map((b) => `${C.bills[b]} × ${b} €`).concat(+C.coins > 0 ? [`pièces ${eur(+C.coins)}`] : []).join(', ');
 function openCashBox() {
   const cb = cashBox(), C = cb && cb.C;
   const row = (e) => { const [t, sub] = cashEvTxt(e), inner = `<span>${esc(t)}<small>${esc(sub)}</small></span><b class="${e.a > 0 ? 'in' : ''}">${e.a > 0 ? '+' : '−'}${eur(Math.abs(e.a))}</b>`;
@@ -7448,17 +7470,21 @@ function openCashBox() {
   const gap = C && C.was != null && isFinite(+C.was) ? +C.v - +C.was : null;
   openSheet({ kind: 'bcash', title: '💶 Tes espèces', body: cb ? `
     <div class="bk-total"><span>Dans ta poche (calculé)</span><b>${eur(cb.v)}</b></div>
-    ${cb.v < -0.004 ? '<div class="bk-warn">Tes espèces passent sous zéro : tu avais sûrement plus que ce que l’appli savait. Recompte-les plus bas (« J’ai recompté mes espèces »).</div>' : ''}
+    ${cb.v < -0.004 ? '<div class="bk-warn">Tes espèces passent sous zéro : tu avais sûrement plus que ce que l’appli savait. Recompte-les plus bas (« 🧮 Recompter mes espèces »).</div>' : ''}
     <div class="btns" style="margin:0 0 10px"><button class="btn primary" data-act="cash-out">➖ Retirer de mes espèces</button></div>
-    <p class="muted">Le ${dShort(C.at)}, tu as compté <b>${eur(+C.v)}</b>. Depuis, j’ajoute tout seul les clients payés en espèces, tes ventes en main propre, tes retraits et ce que tes proches t’ont rendu en liquide. J’enlève tes achats en main propre et les espèces déposées à la banque. Un achat payé en liquide (ex. une voiture) : touche « Retirer de mes espèces ». Pour les petites dépenses du quotidien, recompte de temps en temps.</p>
+    <p class="muted">Le ${dShort(C.at)}, tu as compté <b>${eur(+C.v)}</b>${C.bills ? ` (${esc(billsTxt(C))})` : ''}. Depuis, j’ajoute tout seul les clients payés en espèces, tes ventes en main propre, tes retraits et ce que tes proches t’ont rendu en liquide. J’enlève tes achats en main propre et les espèces déposées à la banque. Un achat payé en liquide (ex. une voiture) : touche « Retirer de mes espèces ». Pour les petites dépenses du quotidien, recompte de temps en temps.</p>
     ${gap != null && Math.abs(gap) >= 0.5 ? `<p class="bk-when">Quand tu as compté le ${dShort(C.at)}, ${gap < 0 ? `il manquait ${eur(-gap)} par rapport à mon calcul (dépenses en liquide)` : `tu avais ${eur(gap)} de plus que mon calcul`}.</p>` : ''}
     <div class="bk-io" style="margin:10px 0 4px"><span>Entré<b class="in">+${eur(cb.inn)}</b></span><span>Sorti<b class="out">${cb.out ? '−' : ''}${eur(cb.out)}</b></span><span>Mouvements<b>${cb.ev.length}</b></span></div>
     <p class="fs-t">Depuis le ${dShort(C.at)}</p><ul class="bk-lw">${cb.ev.map(row).join('') || '<li><span class="muted">Rien pour l’instant.</span></li>'}</ul>
-    <details class="bk-fix"><summary>J’ai recompté mes espèces</summary>
-      ${moneyF('cb-v', 'Ce que tu as en liquide maintenant', '', 'Je repars de ce montant et je continue tout seul.')}
+    <details class="bk-fix"${cb.v < -0.004 ? ' open' : ''}><summary>🧮 Recompter mes espèces</summary>
+      <p class="hint" style="margin:0 0 6px">Tape le nombre de billets de chaque valeur : je fais le total.</p>
+      ${billsHtml()}
+      ${moneyF('cb-v', 'Total en liquide', '', 'Calculé avec tes billets (tu peux aussi l’écrire toi-même). Je repars de ce montant et je continue tout seul.')}
       <div class="btns"><button class="btn primary sm" data-act="cash-box-save">Enregistrer</button></div></details>` : `
     <p class="muted" style="margin-top:0">Dis-moi combien tu as en liquide aujourd’hui. Ensuite je suis tout seul : clients payés en espèces, ventes et achats en main propre, retraits et dépôts.</p>
-    ${moneyF('cb-v', 'Ce que tu as en liquide maintenant', '', 'Billets et pièces, ce que tu as sur toi et chez toi.')}`,
+    <p class="hint" style="margin:0 0 6px">Tape le nombre de billets de chaque valeur : je fais le total.</p>
+    ${billsHtml()}
+    ${moneyF('cb-v', 'Total en liquide', '', 'Billets et pièces, ce que tu as sur toi et chez toi (calculé avec tes billets, ou écris-le toi-même).')}`,
     foot: cb ? `<button class="btn grow" data-act="close">Fermer</button>` : `<button class="btn" data-act="close">Annuler</button><button class="btn primary grow" data-act="cash-box-save">Enregistrer</button>` });
 }
 // « Retirer de mes espèces » : un achat payé en liquide
@@ -7544,7 +7570,9 @@ const BANK_ACT = {
     if (v == null || v < 0) return fieldErr('cb-v', 'Écris combien tu as en liquide.');
     const cb = cashBox(), T = today(), seen = cashEvents().filter((e) => e.d === T).map((e) => e.id), x = Math.round(v * 100) / 100;
     a.disabled = true;
-    const ok = await write(() => commit((d) => { d.settings.cashBox = { v: x, at: T, seen, ...(cb ? { was: cb.v } : {}) }; }, `Espèces : ${eur(x)} comptés`));
+    // Le détail des billets est gardé seulement s'il donne bien le total enregistré
+    const k = billCount(), bl = k.any && Math.abs(k.t - x) < 0.005 ? { bills: k.o, ...(k.c ? { coins: k.c } : {}) } : {};
+    const ok = await write(() => commit((d) => { d.settings.cashBox = { v: x, at: T, seen, ...(cb ? { was: cb.v } : {}), ...bl }; }, `Espèces : ${eur(x)} comptés`));
     a.disabled = false; if (!ok) return;
     closeSheet();
     const g = cb ? x - cb.v : 0;
@@ -7632,6 +7660,7 @@ function bind() {
     if (it) $('#s-resale').focus();
   });
   document.addEventListener('input', (e) => {
+    if (e.target.classList && e.target.classList.contains('bill-n')) billsSync();
     if (e.target.id === 'd-paste') demFill();
     if (e.target.id === 'd-fix') demFixSync();
     if (e.target.id === 'fx-t') fixInfo();
