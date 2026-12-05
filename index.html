@@ -828,7 +828,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '19b6bdd63339';
+const APP_VERSION = '16c64385af92';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -6934,9 +6934,9 @@ function bChartHover(e) {
 
 // ---- Lecture du fichier du robot, demandes au robot ----
 function bankCache(b) { LS.set('bank', { ...b, tx: (b.tx || []).filter((t) => t.date >= addDays(today(), -120)) }); }
-// Lectures automatiques du robot : vers 8h, 12h30, 17h30 et 21h30, heure de Paris (mêmes créneaux que outils/banque.mjs du dépôt privé).
+// Lectures automatiques du robot : vers 9h, 14h, 19h et 23h (juste après ses moments d'achat), heure de Paris (mêmes créneaux que outils/banque.mjs du dépôt privé).
 // GitHub saute souvent ses lancements prévus : si l'appli s'ouvre et qu'un créneau du jour a été raté, elle demande cette lecture elle-même (une fois par créneau).
-const BK_SLOTS = ['08:00', '12:30', '17:30', '21:30'];
+const BK_SLOTS = ['09:00', '14:00', '19:00', '23:00'];
 function bkLastSlot(d) {
   const P = {};
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).forEach((x) => { P[x.type] = x.value; });
@@ -6944,7 +6944,7 @@ function bkLastSlot(d) {
   const s = BK_SLOTS.map((t) => t.split(':').map(Number)).filter(([h, mi]) => h * 60 + mi <= m).pop();
   return s ? new Date(Date.UTC(+P.year, +P.month - 1, +P.day, s[0], s[1]) - off) : null;
 }
-const BK_SLOTS_TXT = 'vers 8h, 12h30, 17h30 et 21h30';
+const BK_SLOTS_TXT = 'vers 9h, 14h, 19h et 23h';
 function bankAuto() {
   const B = S.bank; if (!TOKEN || !B || B.none || S.bankWait || B.pending) return;
   if (!(B.sessions || []).some((x) => x.status === 'ok')) return;
