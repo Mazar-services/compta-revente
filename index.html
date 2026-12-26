@@ -443,6 +443,7 @@ img.broken{display:none}
 .btn.grow{flex:1}
 .btn:disabled{opacity:.5;cursor:default}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
+.disc-w{margin:-4px 0 14px}
 
 /* forms */
 .fs{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:14px;display:grid;gap:12px;min-width:0}
@@ -828,7 +829,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const NB = ' ';
-const APP_VERSION = '16c64385af92';
+const APP_VERSION = '43c065f6eb8f';
 // Nouvelle version publiée ? Safari garde l'ancienne page en cache jusqu'à 10 min : on recharge sur une adresse neuve.
 async function checkUpdate() {
   try {
@@ -2819,7 +2820,7 @@ function repHistRow(r) {
   const st = repStage(r), sp = repSteps(r);
   return `<div class="cl rp">
       <span class="d">${dShort(repTs(r))}</span>
-      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${sp ? sp + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
+      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${sp ? sp + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))}${discOf(r) ? ` · −${discOf(r)} % carte` : ''})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
         <span class="rp-act"><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${st.k === 'pay' ? `<button class="btn sm primary" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button>` : st.k === 'due' ? `<button class="btn sm primary" data-act="rest-got" data-id="${esc(r.id)}">✅ Reste reçu</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
       <span class="a"><b class="${repPaid(r) && !restOwed(r) ? 'in' : ''}">${eur(repTotal(r))}</b>${!repPaid(r) ? '<small>à encaisser</small>' : restOwed(r) ? `<small>dont ${eur(restOwed(r))} pas encore payé</small>` : num(r.partsCost) ? `<small>gain ${eurS(repNet(r))}</small>` : ''}</span>
     </div>`;
@@ -4811,6 +4812,21 @@ function fuCard() {
     }).join('')}
     <p class="hint" style="margin:6px 0 0">Le message est déjà écrit : « Ouvrir le SMS » ouvre sa conversation avec le texte dedans, tu n’as plus qu’à appuyer sur Envoyer. Puis coche « Message envoyé ». Pas envie de lui écrire ? « Ignorer ». Dans les deux cas, il passe dans l’historique (Stats, Réparo).</p></section>`;
 }
+/* ---------- Carte de visite : −10 % sur la réparation ---------- */
+// Le client montre la carte (« −10 % sur votre prochaine réparation ») : un bouton calcule le prix remisé. « disc » sur la prestation = le % accordé.
+const DISC = 10;
+const discOf = (r) => (r && num(r.disc) > 0 ? num(r.disc) : 0);
+const discAmt = (v, p = DISC) => Math.round(num(v) * (100 - p)) / 100; // 80 € → 72 €
+const discOn = (f) => { const b = $('#' + f + '-disc'); return !!b && b.getAttribute('aria-pressed') === 'true'; };
+const discBtnTxt = (on) => `${on ? '☑' : '☐'} 🎟️ −${DISC} % carte de visite`;
+const discBtn = (f, on) => `<div class="btns disc-w"><button type="button" class="chip disc-chip" id="${f}-disc" data-act="disc" data-f="${f}" aria-pressed="${!!on}">${discBtnTxt(on)}</button></div>`;
+// Prix normal du formulaire : nombre × prix unitaire (fiche), ou prix de la tournée (express, nouvelle demande)
+const discList = (f) => (f === 'r' ? (Number(val('r-qty')) || 1) * (parseNum(val('r-price')) || 0) : tourPrice(Number(val(f + '-qty')) || 1, val(f + '-type').trim(), Number(val(f + '-j2')) || 0));
+function discSet(f, on) { const b = $('#' + f + '-disc'); if (!b) return; b.setAttribute('aria-pressed', String(!!on)); b.textContent = discBtnTxt(on); }
+// Bouton enfoncé : le prix total suit nombre et prestation, toujours −10 %
+function discSync(f) { const t = $('#' + f + '-total'); if (t && discOn(f)) t.value = numIn(discAmt(discList(f))); }
+// Anciennes fiches notées « -10% » à la main avant le bouton
+const discLegacy = (r) => !!r && /(^|\s)[-−]\s?10\s?%/.test(r.note || '') && repQty(r) * num(r.unitPrice) > 0 && Math.abs(repTotal(r) - discAmt(repQty(r) * num(r.unitPrice))) < 0.01;
 /* ---------- Drift : les 2 joysticks changés sur une manette ---------- */
 const j2Chip = (r, cls = '') => {
   if (!isDriftType(r.type)) return '';
@@ -4818,7 +4834,7 @@ const j2Chip = (r, cls = '') => {
   return `<button class="chip ${cls}" data-act="rep-j2" data-id="${esc(r.id)}" aria-pressed="${n > 0}">${q === 1 ? `${n ? '☑' : '☐'} 🕹️🕹️ Les 2 joysticks · ${eur(n ? num(tourCfg().p1) + j2xOf(r) : j2Price())}` : `🕹️🕹️ 2 joysticks : ${n ? `${n} manette${n > 1 ? 's' : ''}` : 'aucune'} ✎`}</button>`;
 };
 async function setJ2(r, n) {
-  const total = Math.round((repTotal(r) - j2Of(r) * j2xOf(r) + n * j2Extra()) * 100) / 100;
+  const total = Math.round((repTotal(r) + (n * j2Extra() - j2Of(r) * j2xOf(r)) * (100 - discOf(r)) / 100) * 100) / 100;
   await repFast(r.id, { j2: n, j2x: j2Extra(), total }, `${n ? `Les 2 joysticks sur ${plural(n, 'manette')}` : 'Un seul joystick par manette'} : ${eur(total)} au total`);
 }
 function openJ2(r) {
@@ -5104,6 +5120,7 @@ function openXp(id) {
       <div class="field"><label for="x-qty">Nombre</label><span class="selw" style="display:block"><select id="x-qty" class="inp">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${n === repQty(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div></div>
     <div class="field" id="x-j2-f" ${isDriftType(v.type) ? '' : 'hidden'}><label for="x-j2">Les 2 joysticks à changer sur</label><span class="selw" style="display:block"><select id="x-j2" class="inp">${j2Opts(6, j2Of(v))}</select></span><small class="hint">${eur(j2Price())} la manette où les 2 joysticks driftent (au lieu de ${eur(num(tourCfg().p1))}).</small></div>
     ${moneyF('x-total', 'Prix total', r ? repTotal(r) : tourPrice(1, v.type), 'Même prix que d’habitude')}
+    ${discBtn('x', !!r && discOf(r) > 0)}
     ${r ? '' : sw('x-now', false, 'Déjà réparé, rendu et payé', 'Il est déjà venu et c’est fini : la prestation est encaissée ce jour-là')}
     ${r ? '' : `<div class="field" id="x-how-w" hidden><span class="lbl">Payé en</span>${radios('x-how', PAY_OPTS, 'auto')}</div>`}
     <div class="row2"><div class="field"><label for="x-day" id="x-day-l">Jour du RDV</label><input id="x-day" class="inp" type="date" value="${esc(isDate(v.planDate) ? v.planDate : today())}">${errSlot('x-day')}</div>
@@ -5129,7 +5146,7 @@ async function xpSave(a) {
   if (!now && t && !isHM(t)) return fieldErr('x-time', 'Heure invalide.');
   if (!now && !client && !phone) return fieldErr('x-name', 'Indique au moins le prénom ou le numéro.');
   if (total == null || total < 0) return fieldErr('x-total', 'Indique le prix.');
-  const base = { type, qty, unitPrice: (old && old.type === type && num(old.unitPrice)) || num(T.get(type)) || num(tourCfg().p1), total, client, phone, note: val('x-note').trim(), xp: 1, fix: null, planSlot: '', j2, ...(j2 ? { j2x: j2Extra() } : {}) };
+  const base = { type, qty, unitPrice: (old && old.type === type && num(old.unitPrice)) || num(T.get(type)) || num(tourCfg().p1), total, client, phone, note: val('x-note').trim(), xp: 1, fix: null, planSlot: '', j2, ...(j2 ? { j2x: j2Extra() } : {}), ...(discOn('x') ? { disc: DISC } : old && old.disc ? { disc: 0 } : {}) };
   const how = now ? radioVal('x-how') : '';
   const r = now ? { ...base, picked: true, gotDate: D, done: true, result: 'ok', date: D, returned: true, returnDate: D, paid: true, paidDate: D, planDate: '', xpT: '', xpAl: 0, ...(how === 'cash' || how === 'bank' ? { payBy: how } : {}) }
     : { ...base, picked: false, gotDate: '', done: false, result: '', date: D, returned: false, returnDate: '', paid: false, paidDate: '', planDate: D, xpT: t || '', xpAl: t && $('#x-al').checked ? 1 : 0 };
@@ -5383,6 +5400,7 @@ function openDemande() {
       <div class="field"><label for="d-qty">Nombre</label><span class="selw" style="display:block"><select id="d-qty" class="inp">${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></span></div></div>
     ${placeBox('d')}
     <div class="row2"><div class="field"><label for="d-type">Prestation</label><input id="d-type" class="inp" list="dl-rep2" autocomplete="off" value="${esc(last)}"><datalist id="dl-rep2">${[...new Set([...sv.map((s) => s.name), ...T.keys()])].map((t) => `<option value="${esc(t)}">`).join('')}</datalist></div>${moneyF('d-total', 'Prix total', tourPrice(1))}</div>
+    ${discBtn('d', false)}
     <div class="field" id="d-j2-f" ${isDriftType(last) ? '' : 'hidden'}><label for="d-j2">Les 2 joysticks à changer sur</label><span class="selw" style="display:block"><select id="d-j2" class="inp">${j2Opts(6, 0)}</select></span><small class="hint">${eur(j2Price())} la manette où les 2 joysticks driftent (au lieu de ${eur(num(tourCfg().p1))}).</small></div>
     <label class="sw"><span class="sw-t"><b>🎮 Il veut une manette de prêt</b><small id="d-loanh">${esc(loanHint())}</small></span><input type="checkbox" id="d-loan" role="switch"><span class="sw-ui" aria-hidden="true"></span></label>
     <div class="field"><span class="lbl">Passage</span>${radios('d-when', whenOpts(), whenOpts()[0][0], whenOpts().length > 4 ? 'opts seg3' : 'opts seg2')}</div>
@@ -5434,7 +5452,7 @@ function demFill() {
   if (p.loanAsk) { const l = $('#d-loan'); if (l && !l.dataset.touched) l.checked = true; }
   const gs = p.type ? { name: p.type } : guessService(val('d-paste')), ty = $('#d-type');
   if (gs && ty && !ty.dataset.touched) ty.value = gs.name;
-  const q = $('#d-qty'); if (q && !q.dataset.touched) { q.value = String(p.qty); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(p.qty, val('d-type'), Number(val('d-j2')) || 0)); }
+  const q = $('#d-qty'); if (q && !q.dataset.touched) { q.value = String(p.qty); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(p.qty, val('d-type'), Number(val('d-j2')) || 0)); discSync('d'); }
   if (val('d-addr') && val('d-addr') + '|' + val('d-city') !== before) {
     if (PLACE.d) PLACE.d.geo = null;
     if (p.meet && PLACE.d) {
@@ -5450,7 +5468,7 @@ async function demSave(a) {
   const qty = Number(val('d-qty')) || 1, T = repTypes(), type = val('d-type').trim() || 'Joystick drift (manette PS5)';
   const j2 = isDriftType(type) ? Math.min(qty, Number(val('d-j2')) || 0) : 0, total = parseNum(val('d-total')) ?? tourPrice(qty, type, j2);
   const r = { type, qty, unitPrice: num(T.get(type)) || num(tourCfg().p1), total, partsCost: 0, client: val('d-name').trim(), phone: val('d-phone').trim(), address: val('d-addr').trim(), city: val('d-city').trim(), note: val('d-note').trim(),
-    ...(j2 ? { j2, j2x: j2Extra() } : {}), ...($('#d-loan') && $('#d-loan').checked ? { loanAsk: true } : {}), picked: false, gotDate: '', done: false, result: '', returned: false, returnDate: '', paid: false, paidDate: '', planDate: /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), planSlot: (radioVal('d-when').match(/midi|aprem/) || [''])[0] };
+    ...(j2 ? { j2, j2x: j2Extra() } : {}), ...(discOn('d') ? { disc: DISC } : {}), ...($('#d-loan') && $('#d-loan').checked ? { loanAsk: true } : {}), picked: false, gotDate: '', done: false, result: '', returned: false, returnDate: '', paid: false, paidDate: '', planDate: /^demain/.test(radioVal('d-when')) ? addDays(today(), 1) : today(), planSlot: (radioVal('d-when').match(/midi|aprem/) || [''])[0] };
   Object.assign(r, placeVal('d'));
   r.date = r.planDate;
   if (!r.client && !r.phone) return fieldErr('d-name', 'Indique au moins le prénom ou le numéro.');
@@ -5975,7 +5993,7 @@ function openRep(id, copyOf, forC) {
   // Nouvelle réparation pour un client déjà venu : ses infos (prénom, téléphone, adresse, lieu), le reste est neuf
   const who = !r && !src && forC ? (typeof forC === 'string' ? cliOf(S.repairs.find((x) => x.id === forC)) : forC) : null;
   // copie : même prestation, même prix unitaire, même suivi ; client vidé, prix total recalculé, argent pas encore reçu
-  const v = r || (src && { ...src, client: '', phone: '', address: '', city: '', note: '', total: null, paid: false, paidDate: '', rest: 0, restBy: '', restPaid: '' }) || { type: last, qty: 1, unitPrice: T.get(last), gotDate: today(), done: false, returned: false, paid: false, ...(who || {}) };
+  const v = r || (src && { ...src, client: '', phone: '', address: '', city: '', note: '', total: null, disc: 0, paid: false, paidDate: '', rest: 0, restBy: '', restPaid: '' }) || { type: last, qty: 1, unitPrice: T.get(last), gotDate: today(), done: false, returned: false, paid: false, ...(who || {}) };
   const done = repDone(v), ret = v.returned !== false, paid = repPaid(v);
   const sw = (id2, on, label, hint) => `<label class="sw"><span class="sw-t"><b>${label}</b><small>${hint}</small></span><input type="checkbox" id="${id2}" role="switch" ${on ? 'checked' : ''}><span class="sw-ui" aria-hidden="true"></span></label>`;
   openSheet({ kind: 'rep', id, title: r ? 'Modifier la prestation' : src ? 'Copie de la prestation' : who && who.client ? `Nouvelle réparation · ${who.client}` : 'Prestation Réparo', body: `
@@ -5984,6 +6002,7 @@ function openRep(id, copyOf, forC) {
     <div class="field"><label for="r-type">Type de prestation</label><input id="r-type" class="inp" list="dl-rep" autocomplete="off" value="${esc(v.type)}" placeholder="ex. Joystick drift, nettoyage, HDMI…"><datalist id="dl-rep">${[...T.keys()].map((t) => `<option value="${esc(t)}">`).join('')}</datalist>${errSlot('r-type')}</div>
     <div class="row2"><div class="field"><label for="r-qty">Nombre</label><span class="selw" style="display:block"><select id="r-qty" class="inp">${[1, 2, 3, 4, 5, 6, 8, 10].map((n) => `<option value="${n}" ${n === repQty(v) ? 'selected' : ''}>${n}</option>`).join('')}</select></span></div>${moneyF('r-price', 'Prix par unité', v.unitPrice)}</div>
     ${moneyF('r-total', 'Prix total payé par le client', r ? repTotal(r) : src ? repQty(src) * num(src.unitPrice) : v.unitPrice, 'Modifie-le si tu as fait un prix spécial')}
+    ${discBtn('r', !!r && (discOf(r) > 0 || discLegacy(r)))}
     <div class="fs"><p class="fs-t">Suivi</p>
       ${sw('r-picked', v.picked !== false, 'Objet récupéré', 'Décoche si tu dois encore passer le chercher (il apparaît alors dans la Tournée)')}
       <div id="r-sec-pick" class="sub">${dateF('r-got', 'Objet récupéré le', isDate(v.gotDate) ? v.gotDate : isDate(v.date) ? v.date : today())}</div>
@@ -6028,10 +6047,12 @@ function repSections() {
 function repPreview() {
   const el = $('#r-prev'), tot = $('#r-total'); if (!el || !tot) return;
   const q = Number(val('r-qty')) || 1, p = parseNum(val('r-price')) || 0, parts = parseNum(val('r-parts')) || 0, list = q * p;
-  if (!tot.dataset.touched) tot.value = numIn(list); // suit quantité × prix tant que tu ne le modifies pas
+  const dc = discOn('r');
+  if (dc) tot.value = numIn(discAmt(list)); // −10 % carte : suit quantité × prix
+  else if (!tot.dataset.touched) tot.value = numIn(list); // suit quantité × prix tant que tu ne le modifies pas
   const t = parseNum(tot.value) ?? list, rem = list - t;
   const pt = $('#r-part'), rk = $('#r-restok'), owe = pt && pt.checked && $('#r-paid').checked && !(rk && rk.checked) ? parseNum(val('r-rest')) || 0 : 0;
-  el.innerHTML = `Payé par le client <b>${eur(t)}</b>${rem > 0.004 ? ` · remise <b>${eur(rem)}</b> sur ${eur(list)}` : ''}${parts ? ` · gain <b>${eurS(t - parts)}</b>` : ''}${owe > 0 && owe <= t + 0.004 ? ` · reçu pour l’instant <b>${eur(t - owe)}</b> · il te doit encore <b>${eur(owe)}</b>` : ''}`;
+  el.innerHTML = `Payé par le client <b>${eur(t)}</b>${rem > 0.004 ? ` · remise <b>${eur(rem)}</b> sur ${eur(list)}${dc ? ` (−${DISC} % carte)` : ''}` : ''}${parts ? ` · gain <b>${eurS(t - parts)}</b>` : ''}${owe > 0 && owe <= t + 0.004 ? ` · reçu pour l’instant <b>${eur(t - owe)}</b> · il te doit encore <b>${eur(owe)}</b>` : ''}`;
 }
 function setView(v) {
   if (!VIEWS.includes(v)) v = 'accueil';
@@ -6132,6 +6153,9 @@ const ACT = {
     const ok = await write(() => commit((d) => { d.repairs.forEach((x) => { if (ids.includes(x.id)) { x.fu = v; x.fuDate = T; } }); }, `Réparo ${nm} · ${v === 'sent' ? 'message de suivi envoyé' : 'pas de message de suivi'}`));
     if (ok) toast(v === 'sent' ? `${nm} : message envoyé, rangé dans l’historique` : `${nm} : rangé dans l’historique, sans message`); else { a.disabled = false; await pull().catch(() => {}); render(); }
   },
+  disc: (a) => { const f = a.dataset.f, t = $('#' + f + '-total'); if (!t) return; const on = !discOn(f); discSet(f, on);
+    t.value = numIn(on ? discAmt(discList(f)) : discList(f)); if (on) t.dataset.touched = '1'; else if (f !== 'r') delete t.dataset.touched; // décoché : retour au prix normal
+    if (f === 'r') repPreview(); },
   'rep-j2': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; if (repQty(r) > 1) { openJ2(r); return; } await setJ2(r, j2Of(r) ? 0 : 1); },
   'j2-save': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const n = Math.min(repQty(r), parseInt(radioVal('j2-n'), 10) || 0); closeSheet(); if (n !== j2Of(r)) await setJ2(r, n); },
   'xp-save': (a) => xpSave(a),
@@ -6187,6 +6211,7 @@ const ACT = {
     if (r.unitPrice == null || r.unitPrice < 0) return fieldErr('r-price', 'Indique le prix.');
     if (r.total == null) r.total = r.qty * r.unitPrice;
     if (r.total < 0) return fieldErr('r-total', 'Montant négatif impossible.');
+    if (discOn('r')) r.disc = DISC; else if (old && old.disc) r.disc = 0;
     if (picked && !isDate(r.gotDate)) return fieldErr('r-got', 'Date requise.');
     if (done && !isDate(r.date)) return fieldErr('r-date', 'Date requise.');
     if (done && r.date < r.gotDate) return fieldErr('r-date', 'La réparation ne peut pas précéder la récupération.');
@@ -7689,6 +7714,7 @@ function bind() {
     { const m = e.target.id.match(/^(d|r|p)-(addr|city)$/); if (m && PLACE[m[1]]) { PLACE[m[1]].geo = null; placeShow(m[1]); if (m[2] === 'city') e.target.dataset.touched = '1'; clearTimeout(placeFind.t); placeFind.t = setTimeout(() => placeFind(m[1], true), 900); } }
     { const m = e.target.id.match(/^(d|r|p)-meettxt$/); if (m && PLACE[m[1]]) { PLACE[m[1]].meetTxt = e.target.value; delete e.target.dataset.auto; } }
     if (/^d-(name|phone|addr|city|total)$/.test(e.target.id) || e.target.id === 'x-total' || e.target.id === 'sp-total') e.target.dataset.touched = '1';
+    { const m = e.target.id.match(/^(d|x|r)-total$/); if (m) discSet(m[1], false); } // prix tapé à la main : ce n'est plus « −10 % » automatique
     if (e.target.id === 'x-time') xpSync();
     if (e.target.id === 'r-client' || e.target.id === 'd-name') cliSuggest(e.target.id === 'd-name' ? 'd' : 'r');
     if (e.target.id === 'pm-cash') { const h = $('#pm-rest'), c = parseNum(e.target.value), T = S.payAmt || 0; if (h) h.textContent = c != null && c >= 0 && c <= T + 0.004 ? `🏦 ${eur(Math.max(0, T - c))} par virement.` : '🏦 Le reste par virement.'; }
@@ -7706,11 +7732,11 @@ function bind() {
     if (e.target.id === 'r-qty') repPreview();
     if (e.target.id === 'x-now' || e.target.id === 'x-time') xpSync();
     if (e.target.id === 'sp-type' || e.target.id === 'sp-qty') { spPrice(); if (e.target.id === 'sp-type') $$('#sheet-root [data-act="sp-pick"]').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent.startsWith(e.target.value.trim() + ' · ')))); }
-    if (e.target.id === 'x-qty' || e.target.id === 'x-type' || e.target.id === 'x-j2') { const f = $('#x-j2-f'); if (f) f.hidden = !isDriftType(val('x-type')); const t = $('#x-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('x-qty')) || 1, val('x-type').trim(), Number(val('x-j2')) || 0)); }
+    if (e.target.id === 'x-qty' || e.target.id === 'x-type' || e.target.id === 'x-j2') { const f = $('#x-j2-f'); if (f) f.hidden = !isDriftType(val('x-type')); const t = $('#x-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('x-qty')) || 1, val('x-type').trim(), Number(val('x-j2')) || 0)); discSync('x'); }
     // Case « manette de prêt » touchée à la main : la lecture du message ne la recoche plus
     if (e.target.id === 'd-loan') e.target.dataset.touched = '1';
-    if (e.target.id === 'd-qty' || e.target.id === 'd-j2') { if (e.target.id === 'd-qty') e.target.dataset.touched = '1'; const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, val('d-type'), Number(val('d-j2')) || 0)); }
-    if (e.target.id === 'd-type') { e.target.dataset.touched = '1'; const f = $('#d-j2-f'); if (f) f.hidden = !isDriftType(e.target.value.trim()); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, e.target.value.trim(), Number(val('d-j2')) || 0)); }
+    if (e.target.id === 'd-qty' || e.target.id === 'd-j2') { if (e.target.id === 'd-qty') e.target.dataset.touched = '1'; const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, val('d-type'), Number(val('d-j2')) || 0)); discSync('d'); }
+    if (e.target.id === 'd-type') { e.target.dataset.touched = '1'; const f = $('#d-j2-f'); if (f) f.hidden = !isDriftType(e.target.value.trim()); const t = $('#d-total'); if (t && !t.dataset.touched) t.value = numIn(tourPrice(Number(val('d-qty')) || 1, e.target.value.trim(), Number(val('d-j2')) || 0)); discSync('d'); }
     if (e.target.id === 'r-picked') repSections();
     if (['r-done', 'r-ret', 'r-paid', 'r-part', 'r-restok'].includes(e.target.id)) { repSections(); repPreview(); }
     if (e.target.name === 'r-how' || e.target.name === 'r-rhow') { repSections(); if (radioVal(e.target.name) === 'mix') { const c = $(`#${e.target.name}-cash`); if (c && !c.value) c.focus(); } }
@@ -7766,7 +7792,7 @@ async function init() {
 }
 
 // Accès réservé aux tests locaux (jamais actif sur le site en ligne)
-if (location.hostname === 'localhost') window.__app = { S, ocrImages, claudeSummary, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound, clientGroups };
+if (location.hostname === 'localhost') window.__app = { S, ocrImages, claudeSummary, parseDemande, dayRecap, actMonth, walletLedger, walletMonth, realMoney, money, bRows, bankOut, capital, monthStats, cashLedger, isPaid, paidOn, profit, lbcWallet, bProches, bSuggest, bAccounts, bTotal, cashRows, cashEvents, cashBox, bAll, tourPrice, replyMsg, closeSheet, tourStops, tourMsg, fuelRound, clientGroups, openRep, openXp, openDemande, repHistRow, setJ2, updRepair };
 init();
 })();
 </script>
