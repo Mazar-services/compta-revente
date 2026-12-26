@@ -2820,7 +2820,7 @@ function repHistRow(r) {
   const st = repStage(r), sp = repSteps(r);
   return `<div class="cl rp">
       <span class="d">${dShort(repTs(r))}</span>
-      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${sp ? sp + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repQty(r) * num(r.unitPrice) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repQty(r) * num(r.unitPrice) - repTotal(r))}${discOf(r) ? ` · −${discOf(r)} % carte` : ''})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
+      <span class="t">${esc(r.type)}${repQty(r) > 1 ? ` <b>×${repQty(r)}</b>` : ''} <span class="pill rp-${st.k}">${st.t}</span><small>${sp ? sp + ' · ' : ''}${eur(num(r.unitPrice))} l’unité${repTotal(r) < repList(r) - 0.004 ? ` · payé ${eur(repTotal(r))} (remise ${eur(repList(r) - repTotal(r))}${discOf(r) ? ` · −${discOf(r)} % carte` : ''})` : ''}${num(r.partsCost) ? ` · pièces ${eur(num(r.partsCost))}` : ''}${r.note ? ' · ' + esc(r.note) : ''}</small>
         <span class="rp-act"><button class="btn sm" data-act="rep-edit" data-id="${esc(r.id)}">Modifier</button>${st.k === 'pay' ? `<button class="btn sm primary" data-act="rep-pay" data-id="${esc(r.id)}">💶 Payé</button>` : st.k === 'due' ? `<button class="btn sm primary" data-act="rest-got" data-id="${esc(r.id)}">✅ Reste reçu</button>` : ''}<button class="btn sm" data-act="rep-copy" data-id="${esc(r.id)}">Dupliquer</button><button class="xbtn ${S.confirmRep === r.id ? 'on' : ''}" data-act="rep-del" data-id="${esc(r.id)}">${S.confirmRep === r.id ? 'Confirmer la suppression' : 'Supprimer'}</button></span></span>
       <span class="a"><b class="${repPaid(r) && !restOwed(r) ? 'in' : ''}">${eur(repTotal(r))}</b>${!repPaid(r) ? '<small>à encaisser</small>' : restOwed(r) ? `<small>dont ${eur(restOwed(r))} pas encore payé</small>` : num(r.partsCost) ? `<small>gain ${eurS(repNet(r))}</small>` : ''}</span>
     </div>`;
@@ -4816,17 +4816,21 @@ function fuCard() {
 // Le client montre la carte (« −10 % sur votre prochaine réparation ») : un bouton calcule le prix remisé. « disc » sur la prestation = le % accordé.
 const DISC = 10;
 const discOf = (r) => (r && num(r.disc) > 0 ? num(r.disc) : 0);
+// Prix normal d'une prestation : nombre × prix unitaire, plus le supplément « 2 joysticks » d'une manette drift
+const repList = (r) => repQty(r) * num(r.unitPrice) + (isDriftType(r.type) ? j2Of(r) * j2xOf(r) : 0);
+// Fiche ouverte : supplément « 2 joysticks » de la prestation modifiée (il n'a pas de champ sur la fiche)
+const repFormX = () => { const r = SHEET && SHEET.kind === 'rep' && SHEET.id ? S.repairs.find((x) => x.id === SHEET.id) : null; return r && isDriftType(val('r-type').trim()) ? Math.min(Number(val('r-qty')) || 1, j2Of(r)) * j2xOf(r) : 0; };
 const discAmt = (v, p = DISC) => Math.round(num(v) * (100 - p)) / 100; // 80 € → 72 €
 const discOn = (f) => { const b = $('#' + f + '-disc'); return !!b && b.getAttribute('aria-pressed') === 'true'; };
 const discBtnTxt = (on) => `${on ? '☑' : '☐'} 🎟️ −${DISC} % carte de visite`;
 const discBtn = (f, on) => `<div class="btns disc-w"><button type="button" class="chip disc-chip" id="${f}-disc" data-act="disc" data-f="${f}" aria-pressed="${!!on}">${discBtnTxt(on)}</button></div>`;
 // Prix normal du formulaire : nombre × prix unitaire (fiche), ou prix de la tournée (express, nouvelle demande)
-const discList = (f) => (f === 'r' ? (Number(val('r-qty')) || 1) * (parseNum(val('r-price')) || 0) : tourPrice(Number(val(f + '-qty')) || 1, val(f + '-type').trim(), Number(val(f + '-j2')) || 0));
+const discList = (f) => (f === 'r' ? (Number(val('r-qty')) || 1) * (parseNum(val('r-price')) || 0) + repFormX() : tourPrice(Number(val(f + '-qty')) || 1, val(f + '-type').trim(), Number(val(f + '-j2')) || 0));
 function discSet(f, on) { const b = $('#' + f + '-disc'); if (!b) return; b.setAttribute('aria-pressed', String(!!on)); b.textContent = discBtnTxt(on); }
 // Bouton enfoncé : le prix total suit nombre et prestation, toujours −10 %
 function discSync(f) { const t = $('#' + f + '-total'); if (t && discOn(f)) t.value = numIn(discAmt(discList(f))); }
 // Anciennes fiches notées « -10% » à la main avant le bouton
-const discLegacy = (r) => !!r && /(^|\s)[-−]\s?10\s?%/.test(r.note || '') && repQty(r) * num(r.unitPrice) > 0 && Math.abs(repTotal(r) - discAmt(repQty(r) * num(r.unitPrice))) < 0.01;
+const discLegacy = (r) => !!r && /(^|\s)[-−]\s?10\s?%/.test(r.note || '') && repList(r) > 0 && Math.abs(repTotal(r) - discAmt(repList(r))) < 0.01;
 /* ---------- Drift : les 2 joysticks changés sur une manette ---------- */
 const j2Chip = (r, cls = '') => {
   if (!isDriftType(r.type)) return '';
@@ -6046,7 +6050,7 @@ function repSections() {
 }
 function repPreview() {
   const el = $('#r-prev'), tot = $('#r-total'); if (!el || !tot) return;
-  const q = Number(val('r-qty')) || 1, p = parseNum(val('r-price')) || 0, parts = parseNum(val('r-parts')) || 0, list = q * p;
+  const q = Number(val('r-qty')) || 1, p = parseNum(val('r-price')) || 0, parts = parseNum(val('r-parts')) || 0, list = q * p + repFormX();
   const dc = discOn('r');
   if (dc) tot.value = numIn(discAmt(list)); // −10 % carte : suit quantité × prix
   else if (!tot.dataset.touched) tot.value = numIn(list); // suit quantité × prix tant que tu ne le modifies pas
@@ -6154,7 +6158,7 @@ const ACT = {
     if (ok) toast(v === 'sent' ? `${nm} : message envoyé, rangé dans l’historique` : `${nm} : rangé dans l’historique, sans message`); else { a.disabled = false; await pull().catch(() => {}); render(); }
   },
   disc: (a) => { const f = a.dataset.f, t = $('#' + f + '-total'); if (!t) return; const on = !discOn(f); discSet(f, on);
-    t.value = numIn(on ? discAmt(discList(f)) : discList(f)); if (on) t.dataset.touched = '1'; else if (f !== 'r') delete t.dataset.touched; // décoché : retour au prix normal
+    t.value = numIn(on ? discAmt(discList(f)) : discList(f)); if (!on && f !== 'r') delete t.dataset.touched; // décoché : retour au prix normal, qui suit à nouveau le nombre
     if (f === 'r') repPreview(); },
   'rep-j2': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; if (repQty(r) > 1) { openJ2(r); return; } await setJ2(r, j2Of(r) ? 0 : 1); },
   'j2-save': async (a) => { const r = S.repairs.find((x) => x.id === a.dataset.id); if (!r) return; const n = Math.min(repQty(r), parseInt(radioVal('j2-n'), 10) || 0); closeSheet(); if (n !== j2Of(r)) await setJ2(r, n); },
